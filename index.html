@@ -15,7 +15,7 @@
       --day: #f2c46d;
       --night: #8fa4ff;
       --cw: 78px;
-      --ch: 134px;
+      --ch: 117px; /* 2:3 비율 통일 */
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -84,15 +84,15 @@
     .center-hint { text-align: center; font-size: 11px; color: var(--muted); }
     .center-hint b { display: block; color: var(--text); margin-bottom: 2px; }
 
-    /* 78장 전체 3단 부채꼴 */
+    /* 78장 전체 3단 부채꼴 (2:3 비율: 34x51) */
     .fan-box {
       background: rgba(0,0,0,0.42); border-radius: 14px; padding: 8px;
       border: 1px solid rgba(255,255,255,0.12);
     }
     .fan-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12px; font-weight: 700; gap: 6px; }
     .fan-sub { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 4px; }
-    .fan-board { position: relative; width: 100%; height: 226px; touch-action: none; user-select: none; overflow: visible; }
-    .fan-slot { position: absolute; width: 32px; height: 55px; pointer-events: none; animation: fanPop 0.22s ease both; }
+    .fan-board { position: relative; width: 100%; height: 222px; touch-action: none; user-select: none; overflow: visible; }
+    .fan-slot { position: absolute; width: 34px; height: 51px; pointer-events: none; animation: fanPop 0.22s ease both; }
     .fan-slot.drawn { opacity: 0; transform: scale(0.4) !important; transition: all 0.2s ease; }
     .fan-visual {
       width: 100%; height: 100%; border-radius: 5px; position: relative;
@@ -105,7 +105,7 @@
     }
     @keyframes fanPop { from { opacity: 0; } to { opacity: 1; } }
 
-    /* 180도 점대칭 뒷면 (커스텀 뒷면 이미지 자동 반영) */
+    /* 180도 점대칭 뒷면 (2:3 커스텀 뒷면 이미지 완벽 밀착) */
     .back-day {
       background: radial-gradient(circle at center, #fff0c2 0%, #d49e3f 44%, #4a3312 100%);
       border: 1.5px solid #f7dc94;
@@ -123,7 +123,12 @@
     .art-preview .back-day::before, .art-preview .back-night::before { font-size: 46px; }
     .back-day::before { color: #3a260a; }
     .back-night::before { color: #e8eeff; }
-    .has-custom-back { background-size: cover !important; background-position: center !important; }
+    .has-custom-back {
+      background-size: 100% 100% !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+      border: none !important;
+    }
     .has-custom-back::before { content: none !important; }
 
     /* 순서 안내 & 제어 버튼 */
@@ -200,14 +205,15 @@
       color: #1b1712; border: 1.5px solid rgba(255,255,255,0.35);
     }
     .front.is-night { color: #f0f4ff; }
+    .front.has-art { border: none; padding: 0; }
     .art {
       width: 100%; height: 100%; position: relative; display: flex; flex-direction: column;
       justify-content: space-between; align-items: center;
     }
     .front.is-rev .art { transform: rotate(180deg); }
     .card-img {
-      position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px);
-      object-fit: cover; z-index: 2; pointer-events: none;
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: fill; z-index: 2; pointer-events: none;
     }
     .has-art .temp-ui { opacity: 0; }
     .art-season { font-size: 9.5px; opacity: 0.85; }
@@ -223,7 +229,7 @@
       color: var(--day); font-size: 10px; font-weight: 800;
       display: flex; align-items: center; justify-content: center; z-index: 12; pointer-events: none;
     }
-    .placed.is-cross .order-badge { top: 10px; left: -16px; }
+    .placed.is-cross .order-badge { top: 8px; left: -14px; }
     .tag {
       position: absolute; bottom: -21px; left: 50%; transform: translateX(-50%);
       white-space: nowrap; font-size: 9.5px; background: rgba(0,0,0,0.84);
@@ -236,7 +242,7 @@
       border-radius: 50%; border: none; background: #d94a4a; color: #fff;
       font-size: 12px; font-weight: 700; z-index: 15; line-height: 20px; padding: 0;
     }
-    .placed.is-cross .del-btn { top: 10px; right: -16px; }
+    .placed.is-cross .del-btn { top: 8px; right: -14px; }
 
     /* AI 바 & 결과 */
     .ai-bar { display: flex; gap: 6px; margin-top: 2px; }
@@ -265,7 +271,7 @@
     .ai-content h4 { margin: 14px 0 6px; font-size: 14.5px; color: #a9bcff; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px; }
     .ai-content h4:first-child { margin-top: 0; }
 
-    /* 파노라마 탭 (무테두리 7:12 무한 순환) */
+    /* 파노라마 탭 (무테두리 2:3 무한 순환: 140x210) */
     .pano-bar { display: flex; gap: 6px; flex-wrap: wrap; }
     .pano-hint { font-size: 12px; color: var(--muted); margin: 0; }
     .pano-track {
@@ -274,7 +280,7 @@
       -webkit-overflow-scrolling: touch;
     }
     .pano-item {
-      flex: 0 0 140px; width: 140px; height: 240px; /* 7:12 */
+      flex: 0 0 140px; width: 140px; height: 210px; /* 2:3 */
       position: relative; overflow: hidden;
       display: flex; flex-direction: column; justify-content: space-between; align-items: center;
       padding: 10px 6px; text-align: center; color: #1b1712;
@@ -298,11 +304,11 @@
     .history-item details { margin-top: 8px; }
     .history-item summary { font-size: 12.5px; font-weight: 700; color: #a9bcff; cursor: pointer; }
 
-    /* 그림 교체 탭 */
+    /* 그림 교체 탭 (2:3 미리보기: 180x270) */
     .art-preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 10px 0; }
     .art-preview {
-      width: 168px; height: 288px; /* 7:12 */
-      border-radius: 14px; overflow: hidden; position: relative;
+      width: 180px; height: 270px; /* 2:3 */
+      border-radius: 12px; overflow: hidden; position: relative;
       box-shadow: 0 10px 26px rgba(0,0,0,0.6);
     }
     .art-preview .zoom-face { padding: 14px 10px; }
@@ -317,7 +323,7 @@
     .small-note { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 0; }
     .card-box h3 { margin: 0 0 8px; font-size: 14.5px; color: var(--day); }
 
-    /* 모달 공통 (확대 보기 & API & 백업) */
+    /* 모달 공통 (확대 보기 2:3: 240x360) */
     .modal-bg {
       position: fixed; inset: 0; z-index: 900;
       background: rgba(8, 9, 16, 0.88);
@@ -332,21 +338,23 @@
       padding: 5px 14px; border-radius: 999px;
     }
     .zoom-card {
-      width: 224px; height: 384px; border-radius: 16px; position: relative; overflow: hidden;
+      width: 240px; height: 360px; /* 2:3 */
+      border-radius: 15px; position: relative; overflow: hidden;
       box-shadow: 0 18px 42px rgba(0,0,0,0.75); animation: popUp 0.2s cubic-bezier(.2,.8,.2,1);
     }
     .zoom-card.resonant { box-shadow: 0 0 0 3px var(--day), 0 0 28px var(--night), 0 18px 42px rgba(0,0,0,0.75); }
     @keyframes popUp { from { transform: scale(0.86); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
-    @media (max-height: 680px) { .zoom-card { width: 189px; height: 324px; } }
+    @media (max-height: 680px) { .zoom-card { width: 200px; height: 300px; } }
     .zoom-face {
-      width: 100%; height: 100%; border-radius: 14px; position: relative; overflow: hidden;
+      width: 100%; height: 100%; border-radius: 15px; position: relative; overflow: hidden;
       display: flex; flex-direction: column; justify-content: space-between; align-items: center;
       padding: 18px 14px; text-align: center; border: 2px solid rgba(255,255,255,0.4); color: #1b1712;
     }
     .zoom-face.is-night { color: #f0f4ff; }
+    .zoom-face.has-art { border: none; padding: 0; }
     .zoom-face.is-rev .zoom-art { transform: rotate(180deg); }
     .zoom-art { width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
-    .zoom-art .card-img { inset: -18px -14px; width: calc(100% + 28px); height: calc(100% + 36px); }
+    .zoom-art .card-img { inset: 0; width: 100%; height: 100%; }
     .zoom-season { font-size: 14px; font-weight: 700; opacity: 0.88; }
     .zoom-icon { font-size: 64px; line-height: 1; }
     .zoom-title { font-size: 20px; font-weight: 800; line-height: 1.25; word-break: keep-all; }
@@ -504,7 +512,7 @@
     <!-- 4. 카드 그림 교체 & 백업 탭 -->
     <section id="tab-artwork" class="tab-panel">
       <div class="card-box">
-        <h3>🎨 카드 그림 즉시 교체 (7:12 비율)</h3>
+        <h3>🎨 카드 그림 즉시 교체 (2:3 비율)</h3>
         <p class="small-note">앱을 다시 빌드하지 않고 폰 갤러리에서 완성된 그림을 바로 끼워 테스트할 수 있습니다.</p>
 
         <div class="row-2" style="margin-top:10px;">
@@ -726,6 +734,7 @@
         try { localStorage.setItem(LS_IMG_KEY, JSON.stringify(customImages)); } catch {}
       }
 
+      // 바깥 흰색/투명 여백 자동 감지 크롭 + 2:3 최적화 압축
       function compressImageFile(file) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -734,8 +743,39 @@
             const img = new Image();
             img.onerror = () => reject(new Error("이미지 형식 오류"));
             img.onload = () => {
+              // 1) 임시 캔버스에서 바깥 흰색(#FFFFFF) 또는 투명 여백 자동 트림
+              const tmp = document.createElement("canvas");
+              tmp.width = img.width;
+              tmp.height = img.height;
+              const tctx = tmp.getContext("2d");
+              tctx.drawImage(img, 0, 0);
+
+              let sx = 0, sy = 0, sw = img.width, sh = img.height;
+              try {
+                const pixels = tctx.getImageData(0, 0, sw, sh).data;
+                let minX = sw, minY = sh, maxX = 0, maxY = 0, found = false;
+                for (let y = 0; y < sh; y++) {
+                  for (let x = 0; x < sw; x++) {
+                    const i = (y * sw + x) * 4;
+                    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2], a = pixels[i + 3];
+                    const isBg = a < 20 || (r > 246 && g > 246 && b > 246);
+                    if (!isBg) {
+                      if (x < minX) minX = x;
+                      if (x > maxX) maxX = x;
+                      if (y < minY) minY = y;
+                      if (y > maxY) maxY = y;
+                      found = true;
+                    }
+                  }
+                }
+                if (found && maxX > minX + 20 && maxY > minY + 20) {
+                  sx = minX; sy = minY; sw = maxX - minX + 1; sh = maxY - minY + 1;
+                }
+              } catch {}
+
+              // 2) 최대 변 720px로 리사이즈 후 PNG(모서리 투명 유지) 또는 고화질 WebP 저장
               const maxSide = 720;
-              let w = img.width, h = img.height;
+              let w = sw, h = sh;
               if (w > maxSide || h > maxSide) {
                 const ratio = Math.min(maxSide / w, maxSide / h);
                 w = Math.round(w * ratio);
@@ -745,10 +785,9 @@
               canvas.width = w;
               canvas.height = h;
               const ctx = canvas.getContext("2d");
-              ctx.fillStyle = "#12131c";
-              ctx.fillRect(0, 0, w, h);
-              ctx.drawImage(img, 0, 0, w, h);
-              resolve(canvas.toDataURL("image/jpeg", 0.84));
+              ctx.clearRect(0, 0, w, h);
+              ctx.drawImage(tmp, sx, sy, sw, sh, 0, 0, w, h);
+              resolve(canvas.toDataURL("image/webp", 0.88));
             };
             img.src = reader.result;
           };
@@ -767,7 +806,7 @@
       function getFrontImgTag(type, cardId) {
         const key = `${type}_${cardId}`;
         const src = customImages[key] || `cards/${key}.webp`;
-        return `<img class="card-img" src="${src}" alt="" onload="this.parentElement.classList.add('has-art')" onerror="this.remove()" />`;
+        return `<img class="card-img" src="${src}" alt="" onload="this.closest('.face, .zoom-face, .pano-item')?.classList.add('has-art')" onerror="this.remove()" />`;
       }
 
       // ---------------- 1) 78장 데이터 ----------------
@@ -804,17 +843,17 @@
       });
       const MAP = Object.fromEntries(CARDS.map(c => [c.id, c]));
 
-      // ---------------- 2) 배열법(스프레드) 정의 ----------------
+      // ---------------- 2) 배열법(스프레드) 정의 — 전부 2:3 비율 통일 ----------------
       const SPREADS = {
         celtic10: {
           name: "켈틱 크로스 (10장)",
           compact: true,
           compute(w) {
-            const cw = Math.max(52, Math.min(64, Math.floor((w - 86) / 4)));
-            const ch = Math.round(cw * 12 / 7);
+            const cw = Math.max(54, Math.min(68, Math.floor((w - 76) / 4)));
+            const ch = Math.round(cw * 3 / 2);
             const overhang = Math.round((ch - cw) / 2);
-            const gCross = Math.max(16, overhang + 2);
-            const gStaff = Math.max(18, overhang + 4);
+            const gCross = Math.max(14, overhang + 2);
+            const gStaff = Math.max(16, overhang + 4);
             const totalW = cw * 4 + gCross * 2 + gStaff;
             const sx = Math.max(6, Math.floor((w - totalW) / 2));
             const c0 = sx, c1 = c0 + cw + gCross, c2 = c1 + cw + gCross, c3 = c2 + cw + gStaff;
@@ -838,8 +877,8 @@
           name: "나이트·데이 (4장)",
           compact: false,
           compute(w) {
-            const cw = Math.min(88, Math.floor((w - 44) / 2));
-            const ch = Math.round(cw * 12 / 7);
+            const cw = Math.min(96, Math.floor((w - 44) / 2));
+            const ch = Math.round(cw * 3 / 2);
             const gapX = 18, sx = Math.floor((w - (cw * 2 + gapX)) / 2);
             const y1 = 20, y2 = y1 + ch + 44;
             return {
@@ -857,8 +896,8 @@
           name: "쓰리카드 (3장)",
           compact: false,
           compute(w) {
-            const cw = Math.min(86, Math.floor((w - 36) / 3));
-            const ch = Math.round(cw * 12 / 7);
+            const cw = Math.min(92, Math.floor((w - 36) / 3));
+            const ch = Math.round(cw * 3 / 2);
             const gapX = 10, sx = Math.floor((w - (cw * 3 + gapX * 2)) / 2), y = 70;
             return {
               cw, ch, baseBottom: y + ch + 40,
@@ -874,8 +913,8 @@
           name: "양자택일 (5장)",
           compact: false,
           compute(w) {
-            const cw = Math.min(82, Math.floor((w - 48) / 2));
-            const ch = Math.round(cw * 12 / 7);
+            const cw = Math.min(88, Math.floor((w - 48) / 2));
+            const ch = Math.round(cw * 3 / 2);
             const gapX = 24, sx = Math.floor((w - (cw * 2 + gapX)) / 2), cx = Math.floor((w - cw) / 2);
             const y1 = 18, y2 = y1 + ch + 36, y3 = y2 + ch + 36;
             return {
@@ -894,14 +933,14 @@
           name: "원카드 (1장)",
           compact: false,
           compute(w) {
-            const cw = 98, ch = 168, x = Math.floor((w - cw) / 2), y = 70;
+            const cw = 110, ch = 165, x = Math.floor((w - cw) / 2), y = 70;
             return { cw, ch, slots: [{ label: "핵심 메시지", x, y }], baseBottom: y + ch + 40 };
           }
         },
         free: {
           name: "자유 배치",
           compact: false,
-          compute() { return { cw: 78, ch: 134, slots: [], baseBottom: 360 }; }
+          compute() { return { cw: 78, ch: 117, slots: [], baseBottom: 360 }; }
         }
       };
 
@@ -1086,7 +1125,7 @@
 
         const deck = type === "day" ? st.day : st.night;
         const rows = 3, perRow = Math.ceil(deck.length / rows);
-        const rowTops = [22, 84, 146], cardW = 32;
+        const rowTops = [22, 84, 146], cardW = 34;
         const backCls = getBackClass(type);
         const backSty = getBackStyleAttr(type);
 
@@ -1121,7 +1160,7 @@
           return;
         }
         const row = Math.max(0, Math.min(2, Math.floor((ly - 10) / 64)));
-        const targetRatio = Math.max(0, Math.min(1, (lx - 16) / Math.max(1, rect.width - 32)));
+        const targetRatio = Math.max(0, Math.min(1, (lx - 17) / Math.max(1, rect.width - 34)));
         let best = null, bestDist = Infinity;
         for (const s of fanSlots) {
           if (s.drawn || s.row !== row) continue;
@@ -1576,7 +1615,7 @@
           e.target.value = "";
           if (!file) return;
           try {
-            showToast("그림을 최적화해 적용 중...");
+            showToast("여백 정리 후 2:3 규격으로 적용 중...");
             const dataUrl = await compressImageFile(file);
             const key = `${document.getElementById("artDeckSelect").value}_${sel.value}`;
             const ok = await saveImageData(key, dataUrl);
