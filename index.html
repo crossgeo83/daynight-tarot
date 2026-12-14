@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Day &amp; Night Tarot</title>
+  <style>
+    :root {
+      --bg: #12131c;
+      --panel: #1c1f2e;
+      --text: #eef0f6;
+      --muted: #98a0b8;
+      --day: #f2c46d;
+      --night: #8fa4ff;
+      --cw: 78px;
+      --ch: 134px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); transition: background 0.45s ease;
+    }
+    body.theme-day { background: linear-gradient(180deg, #2e2518 0%, #16141b 100%); }
+    body.theme-night { background: linear-gradient(180deg, #10162e 0%, #090b14 100%); }
+
+    .topbar {
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: rgba(18, 19, 28, 0.94); border-bottom: 1px solid rgba(255,255,255,0.08);
+      position: sticky; top: 0; z-index: 500;
+    }
+    .topbar h1 { margin: 0; font-size: 15.5px; white-space: nowrap; }
+    .top-right { display: flex; align-items: center; gap: 6px; }
+    .badge {
+      font-size: 11px; padding: 4px 8px; border-radius: 999px; font-weight: 700;
+      background: linear-gradient(90deg, var(--day), var(--night)); color: #12131c;
+    }
+    .api-btn {
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: var(--panel); color: var(--text); border: 1px solid rgba(255,255,255,0.18);
+      cursor: pointer;
+    }
+    .api-btn.ready { border-color: #6ee7b7; color: #6ee7b7; }
+    .hidden { display: none !important; }
+
+    main { flex: 1; padding: 10px 12px calc(76px + env(safe-area-inset-bottom)); }
+    .tab-panel { display: none; flex-direction: column; gap: 8px; }
+    .tab-panel.active { display: flex; }
+
+    .q-input, .modal-input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+      border: 1px solid rgba(255,255,255,0.14); background: var(--panel); color: var(--text);
+      font-family: inherit;
+    }
+
+    /* 배열법 선택 바 */
+    .spread-bar { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+    .spread-bar::-webkit-scrollbar { display: none; }
+    .spread-pill {
+      flex: 0 0 auto; padding: 7px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--panel); color: var(--muted); border: 1px solid rgba(255,255,255,0.12);
+      cursor: pointer;
+    }
+    .spread-pill.active {
+      background: rgba(242, 196, 109, 0.16); color: var(--day); border-color: var(--day);
+    }
+
+    /* 좌·우회전 제스처 패드 */
+    .gesture-pad {
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
+      background: rgba(255,255,255,0.04); border: 1px dashed rgba(255,255,255,0.18);
+      border-radius: 14px; padding: 8px; touch-action: pan-y; transition: opacity 0.2s;
+    }
+    .gesture-pad.locked { opacity: 0.45; }
+    .deck-btn {
+      border: none; border-radius: 10px; padding: 10px 6px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .deck-btn small { display: block; font-weight: 400; font-size: 10.5px; opacity: 0.85; margin-top: 2px; }
+    .deck-btn.day { background: linear-gradient(135deg, #f5d38c, #c8913a); color: #241907; }
+    .deck-btn.night { background: linear-gradient(135deg, #2d386b, #171d3a); color: #dce4ff; border: 1px solid #596bb5; }
+    .center-hint { text-align: center; font-size: 11px; color: var(--muted); }
+    .center-hint b { display: block; color: var(--text); margin-bottom: 2px; }
+
+    /* 78장 전체 3단 부채꼴 */
+    .fan-box {
+      background: rgba(0,0,0,0.42); border-radius: 14px; padding: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .fan-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12px; font-weight: 700; gap: 6px; }
+    .fan-sub { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 4px; }
+    .fan-board { position: relative; width: 100%; height: 226px; touch-action: none; user-select: none; overflow: visible; }
+    .fan-slot { position: absolute; width: 32px; height: 55px; pointer-events: none; animation: fanPop 0.22s ease both; }
+    .fan-slot.drawn { opacity: 0; transform: scale(0.4) !important; transition: all 0.2s ease; }
+    .fan-visual {
+      width: 100%; height: 100%; border-radius: 5px; position: relative;
+      box-shadow: -1px 2px 5px rgba(0,0,0,0.55); transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .fan-slot.active { z-index: 300 !important; }
+    .fan-slot.active .fan-visual {
+      transform: translateY(-20px) scale(1.45);
+      box-shadow: 0 0 0 2px #fff, 0 8px 18px rgba(0,0,0,0.75);
+    }
+    @keyframes fanPop { from { opacity: 0; } to { opacity: 1; } }
+
+    /* 180도 점대칭 뒷면 (커스텀 뒷면 이미지 자동 반영) */
+    .back-day {
+      background: radial-gradient(circle at center, #fff0c2 0%, #d49e3f 44%, #4a3312 100%);
+      border: 1.5px solid #f7dc94;
+    }
+    .back-night {
+      background: radial-gradient(circle at center, #c8d6ff 0%, #394885 44%, #0e1329 100%);
+      border: 1.5px solid #96abff;
+    }
+    .back-day::before, .back-night::before {
+      content: "◈"; position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    .placed .back-day::before, .placed .back-night::before { font-size: 18px; }
+    .zoom-card .back-day::before, .zoom-card .back-night::before,
+    .art-preview .back-day::before, .art-preview .back-night::before { font-size: 46px; }
+    .back-day::before { color: #3a260a; }
+    .back-night::before { color: #e8eeff; }
+    .has-custom-back { background-size: cover !important; background-position: center !important; }
+    .has-custom-back::before { content: none !important; }
+
+    /* 순서 안내 & 제어 버튼 */
+    .next-guide {
+      font-size: 12px; padding: 7px 10px; border-radius: 10px;
+      background: rgba(242, 196, 109, 0.1); border: 1px solid rgba(242, 196, 109, 0.3);
+      color: var(--day); display: flex; justify-content: space-between; align-items: center;
+    }
+    .next-guide.done { background: rgba(110, 231, 183, 0.12); border-color: rgba(110, 231, 183, 0.38); color: #6ee7b7; }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .mini-btn {
+      padding: 6px 10px; font-size: 12px; font-weight: 700; border-radius: 9px; cursor: pointer;
+      background: var(--panel); color: var(--text); border: 1px solid rgba(255,255,255,0.14);
+    }
+    .mini-btn.active { border-color: var(--day); color: var(--day); background: rgba(242, 196, 109, 0.14); }
+    .mini-btn.danger { color: #ff8c8c; border-color: rgba(255,100,100,0.35); }
+
+    /* 리딩 테이블 */
+    .table {
+      min-height: 360px; position: relative; border-radius: 16px;
+      overflow: hidden; touch-action: pan-y;
+      background: radial-gradient(circle at center, rgba(255,255,255,0.06), rgba(0,0,0,0.38));
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .placeholder {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; padding: 20px; pointer-events: none;
+    }
+
+    /* 배열법 빈 칸 */
+    .slot-guide {
+      position: absolute; width: var(--cw); height: var(--ch);
+      border-radius: 9px; border: 1.5px dashed rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.025); pointer-events: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 4px; color: var(--muted); z-index: 1;
+    }
+    .slot-guide.is-cross { transform: rotate(90deg); border-style: dotted; }
+    .slot-guide.is-cross .slot-text { transform: rotate(-90deg); }
+    .slot-guide.is-next {
+      border-color: var(--day); background: rgba(242, 196, 109, 0.09);
+      box-shadow: 0 0 12px rgba(242, 196, 109, 0.25); color: var(--day);
+    }
+    .slot-num { font-size: 15px; font-weight: 800; line-height: 1.1; }
+    .slot-name { font-size: 10px; line-height: 1.25; margin-top: 3px; word-break: keep-all; }
+    .table.compact .slot-num { font-size: 12px; }
+    .table.compact .slot-name { font-size: 8.5px; }
+
+    /* 테이블 위 카드 & 3D 뒤집기 */
+    .placed {
+      position: absolute; width: var(--cw); height: var(--ch);
+      perspective: 800px; touch-action: none; user-select: none;
+      transition: left 0.25s ease, top 0.25s ease;
+    }
+    .placed.dragging { transition: none; }
+    .card-rotator { width: 100%; height: 100%; transition: transform 0.25s ease; }
+    .placed.is-cross .card-rotator { transform: rotate(90deg); }
+
+    .inner {
+      width: 100%; height: 100%; position: relative; border-radius: 9px;
+      transform-style: preserve-3d; -webkit-transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(.2,.8,.2,1);
+    }
+    .placed.flipped .inner { transform: rotateY(180deg); }
+    .placed.resonant .inner { box-shadow: 0 0 0 2px var(--day), 0 0 18px var(--night); }
+
+    .face {
+      position: absolute; inset: 0; border-radius: 9px; overflow: hidden;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      box-shadow: 0 5px 12px rgba(0,0,0,0.48);
+    }
+    .front {
+      transform: rotateY(180deg); padding: 4px; text-align: center;
+      color: #1b1712; border: 1.5px solid rgba(255,255,255,0.35);
+    }
+    .front.is-night { color: #f0f4ff; }
+    .art {
+      width: 100%; height: 100%; position: relative; display: flex; flex-direction: column;
+      justify-content: space-between; align-items: center;
+    }
+    .front.is-rev .art { transform: rotate(180deg); }
+    .card-img {
+      position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px);
+      object-fit: cover; z-index: 2; pointer-events: none;
+    }
+    .has-art .temp-ui { opacity: 0; }
+    .art-season { font-size: 9.5px; opacity: 0.85; }
+    .art-icon { font-size: 21px; }
+    .art-name { font-size: 10px; font-weight: 700; line-height: 1.15; word-break: keep-all; }
+    .table.compact .art-season { font-size: 8px; }
+    .table.compact .art-icon { font-size: 16px; }
+    .table.compact .art-name { font-size: 8.5px; }
+
+    .order-badge {
+      position: absolute; top: -7px; left: -7px; min-width: 19px; height: 19px; padding: 0 4px;
+      border-radius: 999px; background: #12131c; border: 1.5px solid var(--day);
+      color: var(--day); font-size: 10px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; z-index: 12; pointer-events: none;
+    }
+    .placed.is-cross .order-badge { top: 10px; left: -16px; }
+    .tag {
+      position: absolute; bottom: -21px; left: 50%; transform: translateX(-50%);
+      white-space: nowrap; font-size: 9.5px; background: rgba(0,0,0,0.84);
+      color: #fff; padding: 2px 5px; border-radius: 6px; pointer-events: none; z-index: 12;
+    }
+    .table.compact .tag { font-size: 8.5px; bottom: -18px; padding: 1px 4px; }
+    .placed.is-cross .tag { bottom: auto; top: 50%; transform: translate(-50%, 14px); }
+    .del-btn {
+      position: absolute; top: -8px; right: -8px; width: 20px; height: 20px;
+      border-radius: 50%; border: none; background: #d94a4a; color: #fff;
+      font-size: 12px; font-weight: 700; z-index: 15; line-height: 20px; padding: 0;
+    }
+    .placed.is-cross .del-btn { top: 10px; right: -16px; }
+
+    /* AI 바 & 결과 */
+    .ai-bar { display: flex; gap: 6px; margin-top: 2px; }
+    .primary-btn {
+      flex: 1; border: none; border-radius: 12px; padding: 12px 12px;
+      font-weight: 800; font-size: 13.5px; cursor: pointer;
+      background: linear-gradient(90deg, #f2c46d, #8fa4ff); color: #12131c;
+    }
+    .primary-btn:disabled { opacity: 0.6; }
+    .secondary-btn {
+      border-radius: 12px; padding: 12px 11px; font-weight: 700; font-size: 12.5px; cursor: pointer;
+      background: var(--panel); color: var(--text); border: 1px solid rgba(255,255,255,0.16);
+      white-space: nowrap;
+    }
+    .ai-box, .card-box, .history-item {
+      background: var(--panel); border-radius: 16px; padding: 14px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .ai-box { border-color: rgba(242, 196, 109, 0.28); }
+    .ai-box-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      margin-bottom: 10px; font-size: 13px; font-weight: 800; color: var(--day);
+    }
+    .ai-content { font-size: 13.8px; line-height: 1.72; color: #eef0f6; word-break: keep-all; }
+    .ai-content strong { color: var(--day); }
+    .ai-content h4 { margin: 14px 0 6px; font-size: 14.5px; color: #a9bcff; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px; }
+    .ai-content h4:first-child { margin-top: 0; }
+
+    /* 파노라마 탭 (무테두리 7:12 무한 순환) */
+    .pano-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pano-hint { font-size: 12px; color: var(--muted); margin: 0; }
+    .pano-track {
+      display: flex; overflow-x: auto; gap: 0; border-radius: 14px;
+      background: #090a10; border: 1px solid rgba(255,255,255,0.12);
+      -webkit-overflow-scrolling: touch;
+    }
+    .pano-item {
+      flex: 0 0 140px; width: 140px; height: 240px; /* 7:12 */
+      position: relative; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      padding: 10px 6px; text-align: center; color: #1b1712;
+      border-right: 1px dashed rgba(255,255,255,0.14);
+    }
+    .pano-item.is-night { color: #f0f4ff; }
+    .pano-track.clean-mode .pano-item { border-right: none; }
+    .pano-track.clean-mode .pano-badge { display: none; }
+    .pano-item .card-img { inset: 0; width: 100%; height: 100%; }
+    .pano-badge {
+      position: relative; z-index: 4; background: rgba(0,0,0,0.62); color: #fff;
+      font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 6px; max-width: 128px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* 기록장 탭 */
+    .history-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--muted); }
+    .history-q { font-size: 15px; font-weight: 800; color: var(--day); margin: 6px 0 4px; }
+    .history-cards { font-size: 12px; color: #cfd5e8; white-space: pre-wrap; line-height: 1.55; background: rgba(0,0,0,0.22); padding: 8px; border-radius: 10px; }
+    .history-memo { margin-top: 8px; font-size: 12.5px; color: #6ee7b7; }
+    .history-item details { margin-top: 8px; }
+    .history-item summary { font-size: 12.5px; font-weight: 700; color: #a9bcff; cursor: pointer; }
+
+    /* 그림 교체 탭 */
+    .art-preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 10px 0; }
+    .art-preview {
+      width: 168px; height: 288px; /* 7:12 */
+      border-radius: 14px; overflow: hidden; position: relative;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.6);
+    }
+    .art-preview .zoom-face { padding: 14px 10px; }
+    .art-preview .zoom-icon { font-size: 48px; }
+    .art-preview .zoom-title { font-size: 16px; }
+    .file-btn {
+      display: block; width: 100%; text-align: center; padding: 12px; border-radius: 12px;
+      font-weight: 800; font-size: 13.5px; cursor: pointer;
+      background: linear-gradient(90deg, #f2c46d, #8fa4ff); color: #12131c;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .small-note { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 0; }
+    .card-box h3 { margin: 0 0 8px; font-size: 14.5px; color: var(--day); }
+
+    /* 모달 공통 (확대 보기 & API & 백업) */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 900;
+      background: rgba(8, 9, 16, 0.88);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px 16px; gap: 14px; animation: fadeIn 0.18s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .zoom-pos {
+      font-size: 13px; font-weight: 700; color: var(--day);
+      background: rgba(242, 196, 109, 0.14); border: 1px solid rgba(242, 196, 109, 0.35);
+      padding: 5px 14px; border-radius: 999px;
+    }
+    .zoom-card {
+      width: 224px; height: 384px; border-radius: 16px; position: relative; overflow: hidden;
+      box-shadow: 0 18px 42px rgba(0,0,0,0.75); animation: popUp 0.2s cubic-bezier(.2,.8,.2,1);
+    }
+    .zoom-card.resonant { box-shadow: 0 0 0 3px var(--day), 0 0 28px var(--night), 0 18px 42px rgba(0,0,0,0.75); }
+    @keyframes popUp { from { transform: scale(0.86); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+    @media (max-height: 680px) { .zoom-card { width: 189px; height: 324px; } }
+    .zoom-face {
+      width: 100%; height: 100%; border-radius: 14px; position: relative; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      padding: 18px 14px; text-align: center; border: 2px solid rgba(255,255,255,0.4); color: #1b1712;
+    }
+    .zoom-face.is-night { color: #f0f4ff; }
+    .zoom-face.is-rev .zoom-art { transform: rotate(180deg); }
+    .zoom-art { width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+    .zoom-art .card-img { inset: -18px -14px; width: calc(100% + 28px); height: calc(100% + 36px); }
+    .zoom-season { font-size: 14px; font-weight: 700; opacity: 0.88; }
+    .zoom-icon { font-size: 64px; line-height: 1; }
+    .zoom-title { font-size: 20px; font-weight: 800; line-height: 1.25; word-break: keep-all; }
+    .zoom-en { font-size: 12px; opacity: 0.78; margin-top: 4px; }
+    .zoom-meta { text-align: center; line-height: 1.5; }
+    .zoom-meta-main { font-size: 16px; font-weight: 800; color: #fff; }
+    .zoom-meta-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .zoom-res-pill {
+      display: inline-block; margin-top: 5px; font-size: 11px; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px;
+      background: linear-gradient(90deg, var(--day), var(--night)); color: #12131c;
+    }
+    .zoom-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .zoom-btn {
+      padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+      background: var(--panel); color: var(--text); border: 1px solid rgba(255,255,255,0.18);
+    }
+    .zoom-btn.primary { background: linear-gradient(90deg, #e7b85f, #7f95f5); color: #12131c; border: none; }
+
+    .settings-card {
+      width: 100%; max-width: 380px; background: #191c2a; border-radius: 18px; padding: 18px;
+      border: 1px solid rgba(255,255,255,0.14); display: flex; flex-direction: column; gap: 10px;
+    }
+    .settings-card h3 { margin: 0; font-size: 16px; color: var(--day); }
+    .settings-card label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+
+    /* 하단 4탭 내비게이션 */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 450;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: rgba(15, 16, 25, 0.96); border-top: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); padding: 10px 4px;
+      font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--day); }
+
+    /* 하단 토스트 */
+    .toast {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; background: rgba(20, 22, 34, 0.96); color: #fff;
+      border: 1px solid rgba(242, 196, 109, 0.55); border-radius: 999px;
+      padding: 10px 18px; font-size: 12.5px; font-weight: 700; white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6); pointer-events: none;
+      opacity: 0; transition: opacity 0.22s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>☀️ Day &amp; Night Tarot 🌙</h1>
+    <div class="top-right">
+      <div id="resBadge" class="badge hidden">✨ 공명</div>
+      <button id="btnApiSettings" class="api-btn">⚙️ Gemini</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. 리딩 탭 -->
+    <section id="tab-reading" class="tab-panel active">
+      <input id="qInput" class="q-input" type="text" placeholder="질문을 입력하세요 (예: 이 일의 원인과 최종 결과)" />
+
+      <div id="spreadBar" class="spread-bar">
+        <button class="spread-pill active" data-spread="celtic10">켈틱 크로스 (10장)</button>
+        <button class="spread-pill" data-spread="daynight4">나이트·데이 (4장)</button>
+        <button class="spread-pill" data-spread="three">쓰리카드 (3장)</button>
+        <button class="spread-pill" data-spread="choice5">양자택일 (5장)</button>
+        <button class="spread-pill" data-spread="one">원카드 (1장)</button>
+        <button class="spread-pill" data-spread="free">자유 배치</button>
+      </div>
+
+      <div id="gesturePad" class="gesture-pad">
+        <button id="btnNight" class="deck-btn night">↺ 좌회전<small>나이트(내면·과거)</small></button>
+        <div class="center-hint">
+          <b>← 밀기 · 밀기 →</b>
+          <span id="counts">데이 78 · 나이트 78</span>
+        </div>
+        <button id="btnDay" class="deck-btn day">↻ 우회전<small>데이(현상·미래)</small></button>
+      </div>
+
+      <div id="fanBox" class="fan-box hidden">
+        <div class="fan-head">
+          <span id="fanTitle"></span>
+          <div>
+            <button id="btnShuffle" class="mini-btn">셔플</button>
+            <button id="btnCloseFan" class="mini-btn">닫기</button>
+          </div>
+        </div>
+        <div class="fan-sub">손가락으로 훑어 카드를 고르고 떼면 다음 빈 칸에 들어갑니다</div>
+        <div id="fanBoard" class="fan-board"></div>
+      </div>
+
+      <div id="nextGuide" class="next-guide">
+        <span id="nextGuideText">👉 다음 자리: 1번 [현재 상황]</span>
+        <span id="drawnCount">0 / 10장</span>
+      </div>
+
+      <div class="controls">
+        <button id="btnSnap" class="mini-btn">자리 맞추기</button>
+        <button id="btnArrange" class="mini-btn">나이트→데이 정렬</button>
+        <button id="btnFlipAll" class="mini-btn">모두 뒤집기</button>
+        <button id="btnReset" class="mini-btn danger">비우기</button>
+      </div>
+
+      <div id="table" class="table">
+        <div id="placeholder" class="placeholder hidden">
+          좌·우로 밀거나 버튼을 눌러 78장 덱을 펼치세요.<br>
+          뒷면 카드를 탭하면 열리고, 열린 카드를 탭하면 크게 확대됩니다.
+        </div>
+      </div>
+
+      <div class="ai-bar">
+        <button id="btnAskAI" class="primary-btn">✨ AI 해석 받기</button>
+        <button id="btnCopyPrompt" class="secondary-btn">📋 복사</button>
+        <button id="btnSaveHistory" class="secondary-btn">💾 저장</button>
+      </div>
+
+      <section id="aiBox" class="ai-box hidden">
+        <div class="ai-box-head">
+          <span>🔮 데이·나이트 AI 리딩</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btnCopyAiResult" class="mini-btn">해석 복사</button>
+            <button id="btnCloseAi" class="mini-btn">접기</button>
+          </div>
+        </div>
+        <div id="aiContent" class="ai-content"></div>
+        <textarea id="memoInput" rows="2" placeholder="내 직관·복기 메모를 남기고 위의 💾 저장을 누르세요..." style="margin-top:10px;"></textarea>
+      </section>
+    </section>
+
+    <!-- 2. 이중 순환 파노라마 탭 -->
+    <section id="tab-panorama" class="tab-panel">
+      <div class="pano-bar">
+        <button id="btnRingMajor" class="mini-btn active">메이저 링 (22)</button>
+        <button id="btnRingMinor" class="mini-btn">마이너 사계절 링 (56)</button>
+        <button id="btnPanoTheme" class="mini-btn">☀️ 데이</button>
+        <button id="btnPanoLabels" class="mini-btn">이름표 켜짐</button>
+      </div>
+      <p class="pano-hint">좌우로 끝없이 밀면 마지막 카드와 첫 카드가 360° 순환 연결됩니다. (봄 컵 → 여름 완드 → 가을 펜타클 → 겨울 소드)</p>
+      <div id="panoTrack" class="pano-track"></div>
+    </section>
+
+    <!-- 3. 기록장 탭 -->
+    <section id="tab-history" class="tab-panel">
+      <div class="history-head">
+        <span id="historyCount">저장된 기록 0건</span>
+        <button id="btnClearHistory" class="mini-btn danger">전체 삭제</button>
+      </div>
+      <div id="historyList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+
+    <!-- 4. 카드 그림 교체 & 백업 탭 -->
+    <section id="tab-artwork" class="tab-panel">
+      <div class="card-box">
+        <h3>🎨 카드 그림 즉시 교체 (7:12 비율)</h3>
+        <p class="small-note">앱을 다시 빌드하지 않고 폰 갤러리에서 완성된 그림을 바로 끼워 테스트할 수 있습니다.</p>
+
+        <div class="row-2" style="margin-top:10px;">
+          <select id="artDeckSelect">
+            <option value="day">☀️ 데이 덱</option>
+            <option value="night">🌙 나이트 덱</option>
+          </select>
+          <select id="artCardSelect"></select>
+        </div>
+
+        <div class="art-preview-wrap">
+          <div id="artPreviewCard" class="art-preview"></div>
+          <div id="artFileNameHint" class="small-note" style="color:var(--day);"></div>
+        </div>
+
+        <label class="file-btn">
+          📁 갤러리에서 그림 고르기
+          <input id="artFileInput" type="file" accept="image/*" hidden />
+        </label>
+
+        <div class="row-2" style="margin-top:8px;">
+          <button id="btnTogglePreviewRev" class="mini-btn">역방향 미리보기</button>
+          <button id="btnClearArt" class="mini-btn danger">이 카드 그림 초기화</button>
+        </div>
+        <p id="artSavedCount" class="small-note" style="margin-top:8px;text-align:center;"></p>
+      </div>
+
+      <div class="card-box">
+        <h3>🔄 기록·설정 백업 (안드로이드 ↔ 아이폰)</h3>
+        <p class="small-note">나중에 아이폰 웹에서 열었을 때, 리딩 기록을 텍스트로 복사해 그대로 옮길 수 있습니다.</p>
+        <div class="row-2" style="margin-top:10px;">
+          <button id="btnBackupCopy" class="secondary-btn">백업 복사하기</button>
+          <button id="btnBackupImportOpen" class="secondary-btn">백업 불러오기</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button data-tab="reading" class="nav-btn active">🔮 리딩</button>
+    <button data-tab="panorama" class="nav-btn">🖼️ 파노라마</button>
+    <button data-tab="history" class="nav-btn">📖 기록</button>
+    <button data-tab="artwork" class="nav-btn">🎨 그림</button>
+  </nav>
+
+  <!-- 카드 확대 보기 팝업 -->
+  <div id="zoomModal" class="modal-bg hidden">
+    <div id="zoomPos" class="zoom-pos"></div>
+    <div id="zoomCard" class="zoom-card"></div>
+    <div id="zoomMeta" class="zoom-meta"></div>
+    <div class="zoom-actions">
+      <button id="btnZoomPrev" class="zoom-btn">◀ 이전</button>
+      <button id="btnZoomToggleFlip" class="zoom-btn">다시 덮기</button>
+      <button id="btnZoomNext" class="zoom-btn">다음 ▶</button>
+      <button id="btnZoomClose" class="zoom-btn primary">닫기</button>
+    </div>
+  </div>
+
+  <!-- 제미나이 전용 API 설정 팝업 -->
+  <div id="apiModal" class="modal-bg hidden">
+    <div class="settings-card">
+      <h3>⚙️ Gemini API 설정</h3>
+      <p class="small-note">API 키는 이 기기 안에만 저장되므로, 나중에 아이폰용 웹에 올려도 외부로 유출되지 않습니다.</p>
+
+      <div>
+        <label>Google Gemini API 키</label>
+        <input id="apiKeyInput" class="modal-input" type="password" placeholder="AIza... 로 시작하는 키 붙여넣기" />
+      </div>
+
+      <div>
+        <label>모델 이름 (기본값 고정)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="apiModelInput" class="modal-input" type="text" value="gemini-3.5-flash-lite" />
+          <button id="btnResetModel" class="mini-btn" style="white-space:nowrap;">기본값</button>
+        </div>
+      </div>
+
+      <div class="zoom-actions" style="margin-top:6px;">
+        <button id="btnSaveApi" class="zoom-btn primary" style="flex:1;">저장하기</button>
+        <button id="btnCancelApi" class="zoom-btn">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 백업 불러오기 팝업 -->
+  <div id="backupModal" class="modal-bg hidden">
+    <div class="settings-card">
+      <h3>🔄 백업 데이터 붙여넣기</h3>
+      <p class="small-note">다른 기기에서 '백업 복사하기'로 복사한 내용을 아래에 붙여넣으세요.</p>
+      <textarea id="backupText" rows="5" placeholder='{"history":[...]}'></textarea>
+      <div class="zoom-actions">
+        <button id="btnApplyBackup" class="zoom-btn primary" style="flex:1;">불러오기</button>
+        <button id="btnCloseBackup" class="zoom-btn">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+
+      // ---------------- 토스트 & 클립보드 ----------------
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+      }
+
+      async function copyText(text, successMsg) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            throw new Error("fallback");
+          }
+          showToast(successMsg);
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          showToast(successMsg);
+        }
+      }
+
+      // ---------------- 커스텀 이미지 저장소 (IndexedDB + localStorage 자동 폴백) ----------------
+      const DB_NAME = "DayNightTarotArtDB";
+      const STORE_NAME = "images";
+      const LS_IMG_KEY = "tarot_custom_imgs_v1";
+      let customImages = {};
+      let assetBacks = { day: null, night: null };
+      let useLocalFallback = false;
+
+      function openArtDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error("no idb"));
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function loadAllImages() {
+        try {
+          const db = await openArtDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, "readonly");
+            const req = tx.objectStore(STORE_NAME).openCursor();
+            req.onsuccess = (e) => {
+              const cur = e.target.result;
+              if (cur) { customImages[cur.key] = cur.value; cur.continue(); }
+              else resolve();
+            };
+            req.onerror = () => reject(req.error);
+          });
+        } catch {
+          useLocalFallback = true;
+          try { customImages = JSON.parse(localStorage.getItem(LS_IMG_KEY) || "{}"); }
+          catch { customImages = {}; }
+        }
+
+        // 내장 assets/cards/day_back.webp, night_back.webp 자동 감지
+        ["day", "night"].forEach(type => {
+          const img = new Image();
+          img.onload = () => { assetBacks[type] = `cards/${type}_back.webp`; refreshAllVisuals(); };
+          img.src = `cards/${type}_back.webp`;
+        });
+      }
+
+      async function saveImageData(key, dataUrl) {
+        customImages[key] = dataUrl;
+        if (!useLocalFallback) {
+          try {
+            const db = await openArtDB();
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction(STORE_NAME, "readwrite");
+              tx.objectStore(STORE_NAME).put(dataUrl, key);
+              tx.oncomplete = resolve;
+              tx.onerror = () => reject(tx.error);
+            });
+            return true;
+          } catch {
+            useLocalFallback = true;
+          }
+        }
+        try {
+          localStorage.setItem(LS_IMG_KEY, JSON.stringify(customImages));
+          return true;
+        } catch {
+          delete customImages[key];
+          showToast("저장 공간이 가득 찼습니다. 안 쓰는 테스트 그림을 초기화해 주세요.");
+          return false;
+        }
+      }
+
+      async function removeImageData(key) {
+        delete customImages[key];
+        if (!useLocalFallback) {
+          try {
+            const db = await openArtDB();
+            await new Promise((resolve) => {
+              const tx = db.transaction(STORE_NAME, "readwrite");
+              tx.objectStore(STORE_NAME).delete(key);
+              tx.oncomplete = resolve;
+            });
+            return;
+          } catch { useLocalFallback = true; }
+        }
+        try { localStorage.setItem(LS_IMG_KEY, JSON.stringify(customImages)); } catch {}
+      }
+
+      function compressImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("파일 읽기 실패"));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error("이미지 형식 오류"));
+            img.onload = () => {
+              const maxSide = 720;
+              let w = img.width, h = img.height;
+              if (w > maxSide || h > maxSide) {
+                const ratio = Math.min(maxSide / w, maxSide / h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d");
+              ctx.fillStyle = "#12131c";
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL("image/jpeg", 0.84));
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function getBackStyleAttr(type) {
+        const src = customImages[`${type}_back`] || assetBacks[type];
+        return src ? `style="background-image:url('${src}')"` : "";
+      }
+      function getBackClass(type) {
+        const has = !!(customImages[`${type}_back`] || assetBacks[type]);
+        return `back-${type} ${has ? "has-custom-back" : ""}`;
+      }
+      function getFrontImgTag(type, cardId) {
+        const key = `${type}_${cardId}`;
+        const src = customImages[key] || `cards/${key}.webp`;
+        return `<img class="card-img" src="${src}" alt="" onload="this.parentElement.classList.add('has-art')" onerror="this.remove()" />`;
+      }
+
+      // ---------------- 1) 78장 데이터 ----------------
+      const MAJORS = [
+        ["바보","The Fool"],["마법사","The Magician"],["여사제","The High Priestess"],
+        ["여황제","The Empress"],["황제","The Emperor"],["교황","The Hierophant"],
+        ["연인","The Lovers"],["전차","The Chariot"],["힘","Strength"],["은둔자","The Hermit"],
+        ["운명의 수레바퀴","Wheel of Fortune"],["정의","Justice"],["매달린 사람","The Hanged Man"],
+        ["죽음","Death"],["절제","Temperance"],["악마","The Devil"],["탑","The Tower"],
+        ["별","The Star"],["달","The Moon"],["태양","The Sun"],["심판","Judgement"],["세계","The World"]
+      ];
+      const SUITS = [
+        { k:"cups", ko:"컵", en:"Cups", s:"봄", i:"🏆", d:["#f8d7e8","#cde8f6"], n:["#202b4f","#141833"] },
+        { k:"wands", ko:"완드", en:"Wands", s:"여름", i:"🔥", d:["#ffe0b2","#ff9e80"], n:["#4a2121","#1d1016"] },
+        { k:"pentacles", ko:"펜타클", en:"Pentacles", s:"가을", i:"🪙", d:["#f7dfa4","#d99b52"], n:["#3d2e1b","#1a140d"] },
+        { k:"swords", ko:"소드", en:"Swords", s:"겨울", i:"⚔️", d:["#dce8f5","#9eb8d9"], n:["#1a273b","#0c1320"] }
+      ];
+      const RANKS = [
+        ["에이스","Ace"],["2","Two"],["3","Three"],["4","Four"],["5","Five"],
+        ["6","Six"],["7","Seven"],["8","Eight"],["9","Nine"],["10","Ten"],
+        ["시종","Page"],["기사","Knight"],["여왕","Queen"],["왕","King"]
+      ];
+
+      const CARDS = [];
+      MAJORS.forEach(([ko, en], idx) => {
+        const num = String(idx).padStart(2, "0");
+        CARDS.push({ id:`major_${num}`, ring:"major", ko:`${idx}. ${ko}`, en, s:"초월", i:"✦", d:["#f5e6c4","#c8a96e"], n:["#261d45","#0f0b1f"] });
+      });
+      SUITS.forEach(su => {
+        RANKS.forEach(([rkKo, rkEn], idx) => {
+          const num = String(idx + 1).padStart(2, "0");
+          CARDS.push({ id:`${su.k}_${num}`, ring:"minor", ko:`${su.ko} ${rkKo}`, en:`${rkEn} of ${su.en}`, s:su.s, i:su.i, d:su.d, n:su.n });
+        });
+      });
+      const MAP = Object.fromEntries(CARDS.map(c => [c.id, c]));
+
+      // ---------------- 2) 배열법(스프레드) 정의 ----------------
+      const SPREADS = {
+        celtic10: {
+          name: "켈틱 크로스 (10장)",
+          compact: true,
+          compute(w) {
+            const cw = Math.max(52, Math.min(64, Math.floor((w - 86) / 4)));
+            const ch = Math.round(cw * 12 / 7);
+            const overhang = Math.round((ch - cw) / 2);
+            const gCross = Math.max(16, overhang + 2);
+            const gStaff = Math.max(18, overhang + 4);
+            const totalW = cw * 4 + gCross * 2 + gStaff;
+            const sx = Math.max(6, Math.floor((w - totalW) / 2));
+            const c0 = sx, c1 = c0 + cw + gCross, c2 = c1 + cw + gCross, c3 = c2 + cw + gStaff;
+            const topPad = 18, stepY = ch + 28, midY = Math.round(topPad + stepY * 1.5);
+            const slots = [
+              { label: "현재 상황",   x: c1, y: midY },
+              { label: "장애·영향",   x: c1, y: midY + 4, cross: true },
+              { label: "근원·무의식", x: c1, y: midY + stepY },
+              { label: "과거",        x: c0, y: midY },
+              { label: "목표·의식",   x: c1, y: midY - stepY },
+              { label: "가까운 미래", x: c2, y: midY },
+              { label: "나의 태도",   x: c3, y: topPad + stepY * 3 },
+              { label: "주변 환경",   x: c3, y: topPad + stepY * 2 },
+              { label: "희망·두려움", x: c3, y: topPad + stepY * 1 },
+              { label: "최종 결과",   x: c3, y: topPad }
+            ];
+            return { cw, ch, slots, baseBottom: topPad + stepY * 3 + ch + 30 };
+          }
+        },
+        daynight4: {
+          name: "나이트·데이 (4장)",
+          compact: false,
+          compute(w) {
+            const cw = Math.min(88, Math.floor((w - 44) / 2));
+            const ch = Math.round(cw * 12 / 7);
+            const gapX = 18, sx = Math.floor((w - (cw * 2 + gapX)) / 2);
+            const y1 = 20, y2 = y1 + ch + 44;
+            return {
+              cw, ch, baseBottom: y2 + ch + 34,
+              slots: [
+                { label: "🌙 숨은 원인",     x: sx,             y: y1 },
+                { label: "🌙 내면·감정",     x: sx + cw + gapX, y: y1 },
+                { label: "☀️ 현재 현상",     x: sx,             y: y2 },
+                { label: "☀️ 앞으로의 흐름", x: sx + cw + gapX, y: y2 }
+              ]
+            };
+          }
+        },
+        three: {
+          name: "쓰리카드 (3장)",
+          compact: false,
+          compute(w) {
+            const cw = Math.min(86, Math.floor((w - 36) / 3));
+            const ch = Math.round(cw * 12 / 7);
+            const gapX = 10, sx = Math.floor((w - (cw * 3 + gapX * 2)) / 2), y = 70;
+            return {
+              cw, ch, baseBottom: y + ch + 40,
+              slots: [
+                { label: "과거·원인", x: sx,                   y },
+                { label: "현재 상황", x: sx + cw + gapX,       y },
+                { label: "미래·조언", x: sx + (cw + gapX) * 2, y }
+              ]
+            };
+          }
+        },
+        choice5: {
+          name: "양자택일 (5장)",
+          compact: false,
+          compute(w) {
+            const cw = Math.min(82, Math.floor((w - 48) / 2));
+            const ch = Math.round(cw * 12 / 7);
+            const gapX = 24, sx = Math.floor((w - (cw * 2 + gapX)) / 2), cx = Math.floor((w - cw) / 2);
+            const y1 = 18, y2 = y1 + ch + 36, y3 = y2 + ch + 36;
+            return {
+              cw, ch, baseBottom: y3 + ch + 34,
+              slots: [
+                { label: "현재 상황",   x: cx,             y: y1 },
+                { label: "A 선택 과정", x: sx,             y: y2 },
+                { label: "A 선택 결과", x: sx,             y: y3 },
+                { label: "B 선택 과정", x: sx + cw + gapX, y: y2 },
+                { label: "B 선택 결과", x: sx + cw + gapX, y: y3 }
+              ]
+            };
+          }
+        },
+        one: {
+          name: "원카드 (1장)",
+          compact: false,
+          compute(w) {
+            const cw = 98, ch = 168, x = Math.floor((w - cw) / 2), y = 70;
+            return { cw, ch, slots: [{ label: "핵심 메시지", x, y }], baseBottom: y + ch + 40 };
+          }
+        },
+        free: {
+          name: "자유 배치",
+          compact: false,
+          compute() { return { cw: 78, ch: 134, slots: [], baseBottom: 360 }; }
+        }
+      };
+
+      // ---------------- 3) 앱 상태 ----------------
+      const st = {
+        spreadKey: "celtic10",
+        layout: null,
+        day: [],
+        night: [],
+        activeFan: null,
+        placed: [],
+        drawSeq: 0,
+        z: 20,
+        zoomUid: null,
+        lastAiRaw: "",
+        panoRing: "major",
+        panoTheme: "day",
+        panoLabels: true,
+        artPreviewRev: false
+      };
+      let fanSlots = [];
+      let activeSlot = null;
+
+      function shuffle(a) {
+        const arr = [...a];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function initDecks() {
+        st.day = shuffle(CARDS.map(c => c.id));
+        st.night = shuffle(CARDS.map(c => c.id));
+        updateStatusUI();
+      }
+
+      function getResonantSet() {
+        const dSet = new Set(st.placed.filter(p => p.flipped && p.type === "day").map(p => p.cardId));
+        const nSet = new Set(st.placed.filter(p => p.flipped && p.type === "night").map(p => p.cardId));
+        return new Set([...dSet].filter(id => nSet.has(id)));
+      }
+
+      function getNextEmptySlotIdx() {
+        const slots = st.layout?.slots || [];
+        const used = new Set(st.placed.map(p => p.slotIdx).filter(v => v !== null));
+        for (let i = 0; i < slots.length; i++) if (!used.has(i)) return i;
+        return null;
+      }
+
+      function isSpreadFull() {
+        const slots = st.layout?.slots || [];
+        return slots.length > 0 && getNextEmptySlotIdx() === null;
+      }
+
+      function getFreePosition(idx) {
+        const table = document.getElementById("table");
+        const w = table.clientWidth || 340;
+        const cw = st.layout.cw, ch = st.layout.ch;
+        const gapX = 8, gapY = 30;
+        const cols = Math.max(1, Math.floor((w - 20 + gapX) / (cw + gapX)));
+        const sx = Math.max(10, Math.floor((w - (cols * cw + (cols - 1) * gapX)) / 2));
+        return { x: sx + (idx % cols) * (cw + gapX), y: 16 + Math.floor(idx / cols) * (ch + gapY) };
+      }
+
+      function ensureTableHeight() {
+        const table = document.getElementById("table");
+        let maxB = Math.max(360, st.layout?.baseBottom || 360);
+        st.placed.forEach(p => { maxB = Math.max(maxB, p.y + st.layout.ch + 32); });
+        table.style.minHeight = `${maxB}px`;
+      }
+
+      function closeFan() {
+        document.getElementById("fanBox").classList.add("hidden");
+        document.body.className = "";
+        activeSlot = null;
+      }
+
+      // ---------------- 4) 슬롯 & 상태 UI ----------------
+      function renderSpreadSlots() {
+        const table = document.getElementById("table");
+        const w = table.clientWidth || 340;
+        const def = SPREADS[st.spreadKey];
+        st.layout = def.compute(w);
+        table.style.setProperty("--cw", `${st.layout.cw}px`);
+        table.style.setProperty("--ch", `${st.layout.ch}px`);
+        table.classList.toggle("compact", !!def.compact);
+
+        table.querySelectorAll(".slot-guide").forEach(n => n.remove());
+        const nextIdx = getNextEmptySlotIdx();
+        st.layout.slots.forEach((sl, idx) => {
+          const el = document.createElement("div");
+          el.className = `slot-guide ${sl.cross ? "is-cross" : ""} ${idx === nextIdx ? "is-next" : ""}`;
+          el.style.left = `${sl.x}px`;
+          el.style.top = `${sl.y}px`;
+          el.innerHTML = `<div class="slot-text"><div class="slot-num">${idx + 1}</div><div class="slot-name">${sl.label}</div></div>`;
+          table.appendChild(el);
+        });
+
+        document.getElementById("placeholder").classList.toggle("hidden", !(st.layout.slots.length === 0 && st.placed.length === 0));
+        ensureTableHeight();
+        updateStatusUI();
+      }
+
+      function updateStatusUI() {
+        document.getElementById("counts").textContent = `데이 ${st.day.length} · 나이트 ${st.night.length}`;
+        const slots = st.layout?.slots || [];
+        const guideBox = document.getElementById("nextGuide");
+        const guideEl = document.getElementById("nextGuideText");
+        const countEl = document.getElementById("drawnCount");
+        const full = isSpreadFull();
+
+        document.getElementById("gesturePad").classList.toggle("locked", full);
+        guideBox.classList.toggle("done", full);
+
+        if (!slots.length) {
+          guideEl.textContent = "✨ 자유 배치 — 원하는 만큼 뽑아 놓으세요";
+          countEl.textContent = `뽑은 카드 ${st.placed.length}장`;
+        } else if (full) {
+          guideEl.textContent = `✅ ${slots.length}장 배치 완료! 카드를 열어 해석해 보세요`;
+          countEl.textContent = `${slots.length} / ${slots.length}장 (완료)`;
+        } else {
+          const nextIdx = getNextEmptySlotIdx();
+          guideEl.textContent = `👉 다음 자리: ${nextIdx + 1}번 [${slots[nextIdx].label}]`;
+          countEl.textContent = `${st.placed.length} / ${slots.length}장`;
+        }
+
+        const nextIdx = getNextEmptySlotIdx();
+        document.querySelectorAll(".slot-guide").forEach((el, idx) => el.classList.toggle("is-next", idx === nextIdx));
+      }
+
+      function snapCardsToSpread() {
+        const slots = st.layout.slots;
+        if (slots.length > 0 && st.placed.length > slots.length) {
+          const extras = st.placed.splice(slots.length);
+          extras.forEach(p => {
+            (p.type === "day" ? st.day : st.night).push(p.cardId);
+            const el = document.querySelector(`.placed[data-uid="${p.uid}"]`);
+            if (el) el.remove();
+          });
+          showToast(`초과된 카드 ${extras.length}장은 덱으로 돌려놓았습니다.`);
+        }
+        st.placed.forEach((p, i) => {
+          if (slots.length > 0) {
+            p.slotIdx = i; p.x = slots[i].x; p.y = slots[i].y; p.cross = !!slots[i].cross;
+          } else {
+            p.slotIdx = null; p.cross = false;
+            const pos = getFreePosition(i); p.x = pos.x; p.y = pos.y;
+          }
+          const el = document.querySelector(`.placed[data-uid="${p.uid}"]`);
+          if (el) {
+            el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
+            el.classList.toggle("is-cross", p.cross);
+            const badge = el.querySelector(".order-badge");
+            if (badge) badge.textContent = p.slotIdx !== null ? `${p.slotIdx + 1}` : `${p.drawOrder}`;
+          }
+        });
+        if (isSpreadFull()) closeFan();
+        ensureTableHeight();
+        updateResonance();
+        updateStatusUI();
+      }
+
+      // ---------------- 5) 78장 3단 부채꼴 ----------------
+      function openFan(type) {
+        if (isSpreadFull()) {
+          showToast(`이미 ${st.layout.slots.length}장을 모두 뽑았습니다. (더 뽑으려면 '자유 배치' 선택)`);
+          return;
+        }
+        st.activeFan = type;
+        activeSlot = null;
+        document.body.className = type === "day" ? "theme-day" : "theme-night";
+        document.getElementById("fanBox").classList.remove("hidden");
+        document.getElementById("fanTitle").textContent = type === "day"
+          ? "☀️ 우회전 · 데이 덱 (표면·현상·미래)"
+          : "🌙 좌회전 · 나이트 덱 (내면·감정·과거)";
+
+        const board = document.getElementById("fanBoard");
+        board.innerHTML = "";
+        fanSlots = [];
+
+        const deck = type === "day" ? st.day : st.night;
+        const rows = 3, perRow = Math.ceil(deck.length / rows);
+        const rowTops = [22, 84, 146], cardW = 32;
+        const backCls = getBackClass(type);
+        const backSty = getBackStyleAttr(type);
+
+        deck.forEach((cardId, idx) => {
+          const row = Math.min(rows - 1, Math.floor(idx / perRow));
+          const col = idx - row * perRow;
+          const rowCount = row === rows - 1 ? deck.length - row * perRow : perRow;
+          const t = rowCount > 1 ? col / (rowCount - 1) : 0.5;
+          const xRatio = type === "day" ? t : (1 - t);
+          const arcY = Math.pow(xRatio - 0.5, 2) * 34;
+          const deg = (xRatio - 0.5) * 26;
+
+          const slotEl = document.createElement("div");
+          slotEl.className = "fan-slot";
+          slotEl.style.left = `calc(${(xRatio * 100).toFixed(3)}% - ${(xRatio * cardW).toFixed(2)}px)`;
+          slotEl.style.top = `${(rowTops[row] + arcY).toFixed(1)}px`;
+          slotEl.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+          slotEl.style.zIndex = idx + 1;
+          slotEl.style.animationDelay = `${Math.min(idx * 4, 280)}ms`;
+          slotEl.innerHTML = `<div class="fan-visual ${backCls}" ${backSty}></div>`;
+          board.appendChild(slotEl);
+          fanSlots.push({ cardId, row, xRatio, drawn: false, el: slotEl });
+        });
+      }
+
+      const board = document.getElementById("fanBoard");
+      function highlightByPoint(clientX, clientY) {
+        const rect = board.getBoundingClientRect();
+        const lx = clientX - rect.left, ly = clientY - rect.top;
+        if (lx < -12 || lx > rect.width + 12 || ly < -12 || ly > rect.height + 12) {
+          if (activeSlot) { activeSlot.el.classList.remove("active"); activeSlot = null; }
+          return;
+        }
+        const row = Math.max(0, Math.min(2, Math.floor((ly - 10) / 64)));
+        const targetRatio = Math.max(0, Math.min(1, (lx - 16) / Math.max(1, rect.width - 32)));
+        let best = null, bestDist = Infinity;
+        for (const s of fanSlots) {
+          if (s.drawn || s.row !== row) continue;
+          const dist = Math.abs(s.xRatio - targetRatio);
+          if (dist < bestDist) { bestDist = dist; best = s; }
+        }
+        if (activeSlot !== best) {
+          if (activeSlot) activeSlot.el.classList.remove("active");
+          activeSlot = best;
+          if (activeSlot) activeSlot.el.classList.add("active");
+        }
+      }
+      board.addEventListener("pointerdown", e => { board.setPointerCapture(e.pointerId); highlightByPoint(e.clientX, e.clientY); });
+      board.addEventListener("pointermove", e => { if (board.hasPointerCapture(e.pointerId)) highlightByPoint(e.clientX, e.clientY); });
+      board.addEventListener("pointerup", e => {
+        if (board.hasPointerCapture(e.pointerId)) board.releasePointerCapture(e.pointerId);
+        if (activeSlot && !activeSlot.drawn) {
+          const picked = activeSlot; picked.el.classList.remove("active"); activeSlot = null;
+          drawCard(st.activeFan, picked);
+        }
+      });
+      board.addEventListener("pointercancel", () => { if (activeSlot) { activeSlot.el.classList.remove("active"); activeSlot = null; } });
+
+      // ---------------- 6) 카드 뽑기 & 테이블 배치 ----------------
+      function drawCard(type, slotObj) {
+        if (isSpreadFull()) { closeFan(); showToast("정해진 배치가 완료되었습니다."); return; }
+        const deck = type === "day" ? st.day : st.night;
+        const idx = deck.indexOf(slotObj.cardId);
+        if (idx === -1) return;
+        deck.splice(idx, 1);
+        slotObj.drawn = true;
+        slotObj.el.classList.add("drawn");
+
+        const slots = st.layout.slots;
+        const nextIdx = getNextEmptySlotIdx();
+        let x, y, cross = false;
+        if (slots.length > 0 && nextIdx !== null) {
+          x = slots[nextIdx].x; y = slots[nextIdx].y; cross = !!slots[nextIdx].cross;
+        } else {
+          const pos = getFreePosition(st.placed.length); x = pos.x; y = pos.y;
+        }
+
+        const item = {
+          uid: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          type, cardId: slotObj.cardId, rev: Math.random() < 0.5,
+          flipped: false, slotIdx: nextIdx, drawOrder: ++st.drawSeq,
+          cross, x, y, z: ++st.z
+        };
+        st.placed.push(item);
+        document.getElementById("placeholder").classList.add("hidden");
+        mountCard(item);
+        ensureTableHeight();
+        updateStatusUI();
+
+        if (isSpreadFull()) {
+          setTimeout(() => {
+            closeFan();
+            showToast(`✅ ${slots.length}장 배치 완료! 카드를 뒤집고 AI 해석을 받아보세요.`);
+          }, 260);
+        }
+      }
+
+      function getSlotTitle(item) {
+        const slots = st.layout.slots;
+        return (item.slotIdx !== null && slots[item.slotIdx])
+          ? `${item.slotIdx + 1}번 자리 · ${slots[item.slotIdx].label}`
+          : `${item.drawOrder}번째 카드`;
+      }
+
+      function getCardTagText(item, isRes) {
+        const emoji = item.type === "day" ? "☀️" : "🌙";
+        const slots = st.layout.slots;
+        const role = (item.slotIdx !== null && slots[item.slotIdx])
+          ? slots[item.slotIdx].label.replace(/^[☀️🌙]\s*/, "")
+          : `#${item.drawOrder}`;
+        if (!item.flipped) return `${emoji} ${role}`;
+        return `${emoji}${MAP[item.cardId].ko}(${item.rev ? "역" : "정"})${isRes ? "✨" : ""}`;
+      }
+
+      function buildPlacedInnerHtml(item) {
+        const c = MAP[item.cardId];
+        const bg = item.type === "day" ? c.d : c.n;
+        const emoji = item.type === "day" ? "☀️" : "🌙";
+        return `
+          <div class="face ${getBackClass(item.type)}" ${getBackStyleAttr(item.type)}></div>
+          <div class="face front ${item.type === "night" ? "is-night" : ""} ${item.rev ? "is-rev" : ""}"
+               style="background:linear-gradient(160deg,${bg[0]},${bg[1]})">
+            <div class="art">
+              ${getFrontImgTag(item.type, item.cardId)}
+              <div class="art-season temp-ui">${emoji} ${c.s}</div>
+              <div class="art-icon temp-ui">${c.i}</div>
+              <div class="art-name temp-ui">${c.ko}</div>
+            </div>
+          </div>`;
+      }
+
+      function mountCard(item) {
+        const wrap = document.createElement("div");
+        wrap.className = `placed ${item.cross ? "is-cross" : ""} ${item.flipped ? "flipped" : ""}`;
+        wrap.dataset.uid = item.uid;
+        wrap.style.left = `${item.x}px`;
+        wrap.style.top = `${item.y}px`;
+        wrap.style.zIndex = item.z;
+        const badgeText = item.slotIdx !== null ? `${item.slotIdx + 1}` : `${item.drawOrder}`;
+
+        wrap.innerHTML = `
+          <div class="order-badge">${badgeText}</div>
+          <button class="del-btn">×</button>
+          <div class="card-rotator"><div class="inner">${buildPlacedInnerHtml(item)}</div></div>
+          <div class="tag">${getCardTagText(item, false)}</div>`;
+
+        wrap.querySelector(".del-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          st.placed = st.placed.filter(p => p.uid !== item.uid);
+          (item.type === "day" ? st.day : st.night).push(item.cardId);
+          wrap.remove();
+          updateResonance();
+          updateStatusUI();
+          if (!st.layout.slots.length && !st.placed.length) document.getElementById("placeholder").classList.remove("hidden");
+          ensureTableHeight();
+        });
+
+        let sx = 0, sy = 0, ox = 0, oy = 0, moved = false;
+        wrap.addEventListener("pointerdown", (e) => {
+          if (e.target.classList.contains("del-btn")) return;
+          wrap.setPointerCapture(e.pointerId);
+          wrap.classList.add("dragging");
+          sx = e.clientX; sy = e.clientY; ox = item.x; oy = item.y; moved = false;
+          item.z = ++st.z; wrap.style.zIndex = item.z;
+        });
+        wrap.addEventListener("pointermove", (e) => {
+          if (!wrap.hasPointerCapture(e.pointerId)) return;
+          const dx = e.clientX - sx, dy = e.clientY - sy;
+          if (Math.hypot(dx, dy) > 8) moved = true;
+          if (!moved) return;
+          const table = document.getElementById("table");
+          item.x = Math.max(4, Math.min(table.clientWidth - st.layout.cw - 4, ox + dx));
+          item.y = Math.max(4, Math.min(table.clientHeight - st.layout.ch - 22, oy + dy));
+          wrap.style.left = `${item.x}px`; wrap.style.top = `${item.y}px`;
+        });
+        wrap.addEventListener("pointerup", (e) => {
+          if (wrap.hasPointerCapture(e.pointerId)) wrap.releasePointerCapture(e.pointerId);
+          wrap.classList.remove("dragging");
+          if (!moved) {
+            if (!item.flipped) { item.flipped = true; wrap.classList.add("flipped"); updateResonance(); }
+            else openZoom(item.uid);
+          }
+        });
+        document.getElementById("table").appendChild(wrap);
+      }
+
+      function refreshAllVisuals() {
+        st.placed.forEach(item => {
+          const el = document.querySelector(`.placed[data-uid="${item.uid}"] .inner`);
+          if (el) el.innerHTML = buildPlacedInnerHtml(item);
+        });
+        if (st.activeFan && !document.getElementById("fanBox").classList.contains("hidden")) {
+          openFan(st.activeFan);
+        }
+        renderArtPreview();
+        if (document.getElementById("tab-panorama").classList.contains("active")) renderPanorama();
+      }
+
+      // ---------------- 7) 확대 보기 팝업 ----------------
+      function getOrderedPlaced() {
+        return [...st.placed].sort((a, b) => {
+          const sa = a.slotIdx !== null ? a.slotIdx : 999 + a.drawOrder;
+          const sb = b.slotIdx !== null ? b.slotIdx : 999 + b.drawOrder;
+          return sa - sb;
+        });
+      }
+
+      function openZoom(uid) { st.zoomUid = uid; renderZoom(); document.getElementById("zoomModal").classList.remove("hidden"); }
+      function closeZoom() { st.zoomUid = null; document.getElementById("zoomModal").classList.add("hidden"); }
+
+      function renderZoom() {
+        const list = getOrderedPlaced();
+        const idx = list.findIndex(p => p.uid === st.zoomUid);
+        if (idx === -1) return closeZoom();
+        const item = list[idx], c = MAP[item.cardId], bg = item.type === "day" ? c.d : c.n;
+        const isRes = item.flipped && getResonantSet().has(item.cardId);
+
+        document.getElementById("zoomPos").textContent = `${getSlotTitle(item)} (${idx + 1}/${list.length})`;
+        const cardEl = document.getElementById("zoomCard");
+        cardEl.className = `zoom-card ${isRes ? "resonant" : ""}`;
+
+        if (!item.flipped) {
+          cardEl.innerHTML = `<div class="zoom-face ${getBackClass(item.type)}" ${getBackStyleAttr(item.type)}></div>`;
+          document.getElementById("zoomMeta").innerHTML = `
+            <div class="zoom-meta-main">${item.type === "day" ? "☀️ 데이 덱" : "🌙 나이트 덱"} (뒷면)</div>
+            <div class="zoom-meta-sub">카드를 누르거나 아래 버튼으로 열어보세요</div>`;
+          document.getElementById("btnZoomToggleFlip").textContent = "카드 열기";
+        } else {
+          const deckText = item.type === "day" ? "☀️ 데이 덱 (현상·미래)" : "🌙 나이트 덱 (내면·과거)";
+          const dirText = item.rev ? "역방향 (180°)" : "정방향";
+          cardEl.innerHTML = `
+            <div class="zoom-face ${item.type === "night" ? "is-night" : ""} ${item.rev ? "is-rev" : ""}"
+                 style="background:linear-gradient(160deg,${bg[0]},${bg[1]})">
+              <div class="zoom-art">
+                ${getFrontImgTag(item.type, item.cardId)}
+                <div class="zoom-season temp-ui">${item.type === "day" ? "☀️" : "🌙"} ${c.s}</div>
+                <div class="zoom-icon temp-ui">${c.i}</div>
+                <div class="temp-ui"><div class="zoom-title">${c.ko}</div><div class="zoom-en">${c.en}</div></div>
+              </div>
+            </div>`;
+          document.getElementById("zoomMeta").innerHTML = `
+            <div class="zoom-meta-main">${c.ko} — ${dirText}</div>
+            <div class="zoom-meta-sub">${deckText}</div>
+            ${isRes ? `<div class="zoom-res-pill">✨ 데이·나이트 동일 카드 공명</div>` : ""}`;
+          document.getElementById("btnZoomToggleFlip").textContent = "다시 덮기";
+        }
+        const multi = list.length > 1;
+        document.getElementById("btnZoomPrev").style.visibility = multi ? "visible" : "hidden";
+        document.getElementById("btnZoomNext").style.visibility = multi ? "visible" : "hidden";
+      }
+
+      document.getElementById("zoomModal").addEventListener("click", e => { if (e.target.id === "zoomModal") closeZoom(); });
+      document.getElementById("zoomCard").addEventListener("click", () => {
+        const item = st.placed.find(p => p.uid === st.zoomUid);
+        if (!item || item.flipped) return;
+        item.flipped = true;
+        const el = document.querySelector(`.placed[data-uid="${item.uid}"]`);
+        if (el) el.classList.add("flipped");
+        updateResonance(); renderZoom();
+      });
+      document.getElementById("btnZoomClose").onclick = closeZoom;
+      document.getElementById("btnZoomToggleFlip").onclick = () => {
+        const item = st.placed.find(p => p.uid === st.zoomUid);
+        if (!item) return;
+        item.flipped = !item.flipped;
+        const el = document.querySelector(`.placed[data-uid="${item.uid}"]`);
+        if (el) el.classList.toggle("flipped", item.flipped);
+        updateResonance(); renderZoom();
+      };
+      document.getElementById("btnZoomPrev").onclick = () => {
+        const list = getOrderedPlaced(), idx = list.findIndex(p => p.uid === st.zoomUid);
+        if (idx !== -1) { st.zoomUid = list[(idx - 1 + list.length) % list.length].uid; renderZoom(); }
+      };
+      document.getElementById("btnZoomNext").onclick = () => {
+        const list = getOrderedPlaced(), idx = list.findIndex(p => p.uid === st.zoomUid);
+        if (idx !== -1) { st.zoomUid = list[(idx + 1) % list.length].uid; renderZoom(); }
+      };
+
+      // ---------------- 8) Gemini 전용 API 설정 & 해석 ----------------
+      function loadApiConfig() {
+        try {
+          const cfg = JSON.parse(localStorage.getItem("tarot_api_cfg") || "{}");
+          if (!cfg.model || cfg.model === "gemini-2.5-flash") cfg.model = DEFAULT_MODEL;
+          return cfg;
+        } catch { return { model: DEFAULT_MODEL }; }
+      }
+
+      function syncApiBadge() {
+        const cfg = loadApiConfig();
+        const btn = document.getElementById("btnApiSettings");
+        btn.classList.toggle("ready", !!cfg.apiKey);
+        btn.textContent = cfg.apiKey ? "⚙️ Gemini 연결됨" : "⚙️ Gemini 설정";
+      }
+
+      function openApiModal() {
+        const cfg = loadApiConfig();
+        document.getElementById("apiKeyInput").value = cfg.apiKey || "";
+        document.getElementById("apiModelInput").value = cfg.model || DEFAULT_MODEL;
+        document.getElementById("apiModal").classList.remove("hidden");
+      }
+
+      document.getElementById("btnApiSettings").onclick = openApiModal;
+      document.getElementById("btnCancelApi").onclick = () => document.getElementById("apiModal").classList.add("hidden");
+      document.getElementById("apiModal").addEventListener("click", e => { if (e.target.id === "apiModal") document.getElementById("apiModal").classList.add("hidden"); });
+      document.getElementById("btnResetModel").onclick = () => { document.getElementById("apiModelInput").value = DEFAULT_MODEL; };
+      document.getElementById("btnSaveApi").onclick = () => {
+        const cfg = {
+          provider: "gemini",
+          apiKey: document.getElementById("apiKeyInput").value.trim(),
+          model: document.getElementById("apiModelInput").value.trim() || DEFAULT_MODEL
+        };
+        localStorage.setItem("tarot_api_cfg", JSON.stringify(cfg));
+        syncApiBadge();
+        document.getElementById("apiModal").classList.add("hidden");
+        showToast(cfg.apiKey ? "Gemini 설정이 저장되었습니다." : "API 키가 비워졌습니다.");
+      };
+
+      function buildReadingPrompt() {
+        const q = document.getElementById("qInput").value.trim() || "(질문 미입력 — 전반적인 흐름 해석)";
+        const spreadName = SPREADS[st.spreadKey].name;
+        const ordered = getOrderedPlaced();
+        const resSet = getResonantSet();
+
+        const lines = ordered.map(item => {
+          const c = MAP[item.cardId];
+          const deckName = item.type === "day" ? "☀️데이(현상·미래)" : "🌙나이트(내면·원인)";
+          const dir = item.rev ? "역방향" : "정방향";
+          const resMark = resSet.has(item.cardId) ? " [✨공명]" : "";
+          return `- ${getSlotTitle(item)} : [${deckName}] ${c.ko} (${c.en}) / ${dir}${resMark}`;
+        }).join("\n");
+
+        const resText = resSet.size ? [...resSet].map(id => MAP[id].ko).join(", ") : "없음";
+        const system = [
+          "너는 데이·나이트 이중 덱 타로 전문 리더다.",
+          "1. 나이트 덱(좌회전)은 내면·감정·과거·숨은 원인을, 데이 덱(우회전)은 표면·현실 현상·앞으로의 흐름과 미래를 뜻한다.",
+          "2. 역방향은 해당 에너지의 막힘·지연·과잉·내면화·반대 작용으로 해석한다.",
+          "3. 데이와 나이트에서 같은 카드가 동시에 나온 경우([✨공명]), 내면의 원인이 현실의 결과를 직접 이끄는 가장 중요한 열쇠로 강조한다.",
+          "4. 답변은 군더더기 없이 명료하게 아래 4단락으로 구성하라: [핵심 결론], [자리별 해석], [데이·나이트 흐름과 공명], [실천 조언]."
+        ].join("\n");
+        const user = `[질문] ${q}\n\n[배열법] ${spreadName}\n\n[뽑힌 카드 (순서대로)]\n${lines}\n\n[동일 카드 공명] ${resText}`;
+        return { system, user, q, spreadName, lines };
+      }
+
+      function formatAiHtml(raw) {
+        const safe = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        return safe
+          .replace(/^###?\s*(.+)$/gm, "<h4>$1</h4>")
+          .replace(/^\[(.+?)\]$/gm, "<h4>$1</h4>")
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/\n/g, "<br>");
+      }
+
+      async function askAI() {
+        if (!st.placed.length) return showToast("먼저 카드를 뽑아주세요.");
+        st.placed.forEach(p => {
+          p.flipped = true;
+          const el = document.querySelector(`.placed[data-uid="${p.uid}"]`);
+          if (el) el.classList.add("flipped");
+        });
+        updateResonance();
+
+        const cfg = loadApiConfig();
+        if (!cfg.apiKey) { showToast("먼저 Gemini API 키를 입력해 주세요."); openApiModal(); return; }
+
+        const btn = document.getElementById("btnAskAI");
+        const box = document.getElementById("aiBox");
+        const out = document.getElementById("aiContent");
+        box.classList.remove("hidden");
+        out.innerHTML = "🔮 카드를 읽고 있습니다... 잠시만 기다려 주세요.";
+        btn.disabled = true; btn.textContent = "해석하는 중...";
+        box.scrollIntoView({ behavior: "smooth", block: "start" });
+
+        const { system, user } = buildReadingPrompt();
+        try {
+          const model = cfg.model || DEFAULT_MODEL;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: system }] },
+              contents: [{ role: "user", parts: [{ text: user }] }]
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+          st.lastAiRaw = data.candidates?.[0]?.content?.parts?.[0]?.text || "응답이 비어 있습니다.";
+          out.innerHTML = formatAiHtml(st.lastAiRaw);
+        } catch (err) {
+          st.lastAiRaw = "";
+          out.innerHTML = `<strong>해석 호출 실패:</strong> ${err.message}<br><br>• 오른쪽 위 <strong>⚙️ Gemini</strong>에서 API 키와 모델 이름을 확인해 주세요.<br>• 무료 한도가 다 찼다면 <strong>📋 복사</strong> 버튼을 이용하세요.`;
+        } finally {
+          btn.disabled = false; btn.textContent = "✨ AI 해석 받기";
+        }
+      }
+
+      // ---------------- 9) 이중 순환 파노라마 ----------------
+      function renderPanorama() {
+        const track = document.getElementById("panoTrack");
+        track.classList.toggle("clean-mode", !st.panoLabels);
+        const ringCards = CARDS.filter(c => c.ring === st.panoRing);
+        const cloneCount = 4;
+        const loopList = [...ringCards.slice(-cloneCount), ...ringCards, ...ringCards.slice(0, cloneCount)];
+
+        track.innerHTML = "";
+        loopList.forEach(c => {
+          const bg = st.panoTheme === "day" ? c.d : c.n;
+          const el = document.createElement("div");
+          el.className = `pano-item ${st.panoTheme === "night" ? "is-night" : ""}`;
+          el.style.background = `linear-gradient(160deg,${bg[0]},${bg[1]})`;
+          el.innerHTML = `
+            ${getFrontImgTag(st.panoTheme, c.id)}
+            <div class="pano-badge">${c.s} · ${c.ko}</div>
+            <div class="temp-ui" style="font-size:34px;">${c.i}</div>
+            <div class="pano-badge">${c.en}</div>`;
+          track.appendChild(el);
+        });
+
+        const itemW = 140;
+        const totalRealW = ringCards.length * itemW;
+        track.scrollLeft = cloneCount * itemW;
+        track.onscroll = () => {
+          if (track.scrollLeft < itemW) track.scrollLeft += totalRealW;
+          else if (track.scrollLeft > totalRealW + cloneCount * itemW) track.scrollLeft -= totalRealW;
+        };
+      }
+
+      // ---------------- 10) 기록장 ----------------
+      function getHistory() {
+        try { return JSON.parse(localStorage.getItem("tarot_history_v1") || "[]"); }
+        catch { return []; }
+      }
+      function saveHistory(list) { localStorage.setItem("tarot_history_v1", JSON.stringify(list)); }
+
+      function renderHistory() {
+        const list = getHistory();
+        document.getElementById("historyCount").textContent = `저장된 기록 ${list.length}건`;
+        const box = document.getElementById("historyList");
+        if (!list.length) {
+          box.innerHTML = `<div class="card-box"><p class="small-note" style="text-align:center;">아직 저장된 리딩 기록이 없습니다.<br>리딩 탭에서 카드를 뽑고 💾 저장 버튼을 눌러보세요.</p></div>`;
+          return;
+        }
+        box.innerHTML = list.map((h, idx) => `
+          <div class="history-item">
+            <div class="history-head">
+              <span>${h.date} · ${h.spreadName}</span>
+              <div style="display:flex;gap:6px;">
+                <button class="mini-btn" data-copy-h="${idx}">복사</button>
+                <button class="mini-btn danger" data-del-h="${idx}">삭제</button>
+              </div>
+            </div>
+            <div class="history-q">${h.question}</div>
+            <div class="history-cards">${h.cardsText}</div>
+            ${h.aiText ? `<details><summary>🔮 AI 해석 펼치기</summary><div class="ai-content" style="margin-top:8px;">${formatAiHtml(h.aiText)}</div></details>` : ""}
+            ${h.memo ? `<div class="history-memo">📝 메모: ${h.memo}</div>` : ""}
+          </div>`).join("");
+
+        box.querySelectorAll("[data-del-h]").forEach(btn => {
+          btn.onclick = () => {
+            const arr = getHistory();
+            arr.splice(Number(btn.dataset.delH), 1);
+            saveHistory(arr);
+            renderHistory();
+            showToast("기록을 삭제했습니다.");
+          };
+        });
+        box.querySelectorAll("[data-copy-h]").forEach(btn => {
+          btn.onclick = () => {
+            const h = getHistory()[Number(btn.dataset.copyH)];
+            if (!h) return;
+            const txt = `[${h.date}] ${h.question} (${h.spreadName})\n\n${h.cardsText}${h.aiText ? `\n\n[AI 해석]\n${h.aiText}` : ""}${h.memo ? `\n\n[메모]\n${h.memo}` : ""}`;
+            copyText(txt, "기록 전체를 복사했습니다.");
+          };
+        });
+      }
+
+      // ---------------- 11) 카드 그림 교체 탭 ----------------
+      function initArtworkTab() {
+        const sel = document.getElementById("artCardSelect");
+        sel.innerHTML = `<option value="back">★ 카드 뒷면 (180° 점대칭)</option>` +
+          CARDS.map(c => `<option value="${c.id}">[${c.s}] ${c.ko}</option>`).join("");
+        document.getElementById("artDeckSelect").onchange = renderArtPreview;
+        sel.onchange = renderArtPreview;
+
+        document.getElementById("artFileInput").onchange = async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          try {
+            showToast("그림을 최적화해 적용 중...");
+            const dataUrl = await compressImageFile(file);
+            const key = `${document.getElementById("artDeckSelect").value}_${sel.value}`;
+            const ok = await saveImageData(key, dataUrl);
+            if (ok) {
+              refreshAllVisuals();
+              showToast(`그림 적용 완료! (${key})`);
+            }
+          } catch (err) {
+            showToast(`적용 실패: ${err.message}`);
+          }
+        };
+
+        document.getElementById("btnTogglePreviewRev").onclick = () => {
+          st.artPreviewRev = !st.artPreviewRev;
+          document.getElementById("btnTogglePreviewRev").classList.toggle("active", st.artPreviewRev);
+          renderArtPreview();
+        };
+
+        document.getElementById("btnClearArt").onclick = async () => {
+          const key = `${document.getElementById("artDeckSelect").value}_${sel.value}`;
+          await removeImageData(key);
+          refreshAllVisuals();
+          showToast("선택한 카드 그림을 기본값으로 되돌렸습니다.");
+        };
+
+        // 백업 복사 / 복원
+        document.getElementById("btnBackupCopy").onclick = () => {
+          const payload = { history: getHistory() };
+          copyText(JSON.stringify(payload), "리딩 기록 백업이 복사되었습니다. (API 키는 보안상 제외)");
+        };
+        document.getElementById("btnBackupImportOpen").onclick = () => {
+          document.getElementById("backupText").value = "";
+          document.getElementById("backupModal").classList.remove("hidden");
+        };
+        document.getElementById("btnCloseBackup").onclick = () => document.getElementById("backupModal").classList.add("hidden");
+        document.getElementById("btnApplyBackup").onclick = () => {
+          try {
+            const data = JSON.parse(document.getElementById("backupText").value.trim());
+            if (!Array.isArray(data.history)) throw new Error("형식 오류");
+            saveHistory(data.history);
+            document.getElementById("backupModal").classList.add("hidden");
+            renderHistory();
+            showToast(`기록 ${data.history.length}건을 불러왔습니다.`);
+          } catch {
+            showToast("올바른 백업 텍스트가 아닙니다.");
+          }
+        };
+      }
+
+      function renderArtPreview() {
+        const deck = document.getElementById("artDeckSelect").value;
+        const cardId = document.getElementById("artCardSelect").value;
+        const key = `${deck}_${cardId}`;
+        const wrap = document.getElementById("artPreviewCard");
+
+        if (cardId === "back") {
+          wrap.innerHTML = `<div class="zoom-face ${getBackClass(deck)}" ${getBackStyleAttr(deck)}></div>`;
+        } else {
+          const c = MAP[cardId];
+          const bg = deck === "day" ? c.d : c.n;
+          wrap.innerHTML = `
+            <div class="zoom-face ${deck === "night" ? "is-night" : ""} ${st.artPreviewRev ? "is-rev" : ""}"
+                 style="background:linear-gradient(160deg,${bg[0]},${bg[1]})">
+              <div class="zoom-art">
+                ${getFrontImgTag(deck, cardId)}
+                <div class="zoom-season temp-ui">${deck === "day" ? "☀️" : "🌙"} ${c.s}</div>
+                <div class="zoom-icon temp-ui">${c.i}</div>
+                <div class="temp-ui"><div class="zoom-title">${c.ko}</div><div class="zoom-en">${c.en}</div></div>
+              </div>
+            </div>`;
+        }
+
+        const hasCustom = !!customImages[key];
+        document.getElementById("artFileNameHint").textContent =
+          `파일명 규격: cards/${key}.webp ${hasCustom ? "(✅ 커스텀 적용 중)" : "(임시 카드)"}`;
+        const total = Object.keys(customImages).length;
+        document.getElementById("artSavedCount").textContent = `현재 기기에 적용된 커스텀 그림: ${total}장`;
+      }
+
+      // ---------------- 12) 공명, 정렬, 탭 및 공통 이벤트 ----------------
+      function updateResonance() {
+        const res = getResonantSet();
+        document.getElementById("resBadge").classList.toggle("hidden", res.size === 0);
+        st.placed.forEach(item => {
+          const el = document.querySelector(`.placed[data-uid="${item.uid}"]`);
+          if (!el) return;
+          const isRes = item.flipped && res.has(item.cardId);
+          el.classList.toggle("resonant", isRes);
+          el.querySelector(".tag").textContent = getCardTagText(item, isRes);
+        });
+      }
+
+      function arrangeNightToDay() {
+        const table = document.getElementById("table");
+        const w = table.clientWidth || 340, cw = st.layout.cw, ch = st.layout.ch;
+        const gapX = 8, gapY = 30;
+        const cols = Math.max(1, Math.floor((w - 20 + gapX) / (cw + gapX)));
+        const sx = Math.max(10, Math.floor((w - (cols * cw + (cols - 1) * gapX)) / 2));
+        const nights = st.placed.filter(p => p.type === "night");
+        const days = st.placed.filter(p => p.type === "day");
+
+        nights.forEach((p, i) => { p.cross = false; p.x = sx + (i % cols) * (cw + gapX); p.y = 16 + Math.floor(i / cols) * (ch + gapY); });
+        const nightRows = nights.length ? Math.ceil(nights.length / cols) : 0;
+        const dayStartY = nightRows ? (16 + nightRows * (ch + gapY) + 14) : 16;
+        days.forEach((p, i) => { p.cross = false; p.x = sx + (i % cols) * (cw + gapX); p.y = dayStartY + Math.floor(i / cols) * (ch + gapY); });
+
+        st.placed.forEach(p => {
+          const el = document.querySelector(`.placed[data-uid="${p.uid}"]`);
+          if (el) { el.classList.remove("is-cross"); el.style.left = `${p.x}px`; el.style.top = `${p.y}px`; }
+        });
+        ensureTableHeight();
+      }
+
+      // 하단 4탭 전환
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+          if (btn.dataset.tab === "panorama") renderPanorama();
+          if (btn.dataset.tab === "history") renderHistory();
+          if (btn.dataset.tab === "artwork") renderArtPreview();
+        };
+      });
+
+      // 배열법 전환
+      document.querySelectorAll(".spread-pill").forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll(".spread-pill").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          st.spreadKey = btn.dataset.spread;
+          renderSpreadSlots();
+          snapCardsToSpread();
+        };
+      });
+
+      // 제스처 패드 & 테이블 버튼
+      const pad = document.getElementById("gesturePad");
+      let padX = 0;
+      pad.addEventListener("pointerdown", e => { padX = e.clientX; });
+      pad.addEventListener("pointerup", e => {
+        const dx = e.clientX - padX;
+        if (dx > 35) openFan("day");
+        else if (dx < -35) openFan("night");
+      });
+
+      document.getElementById("btnDay").onclick = () => openFan("day");
+      document.getElementById("btnNight").onclick = () => openFan("night");
+      document.getElementById("btnCloseFan").onclick = closeFan;
+      document.getElementById("btnShuffle").onclick = () => {
+        if (st.activeFan === "day") st.day = shuffle(st.day);
+        if (st.activeFan === "night") st.night = shuffle(st.night);
+        if (st.activeFan) openFan(st.activeFan);
+      };
+      document.getElementById("btnSnap").onclick = () => { renderSpreadSlots(); snapCardsToSpread(); };
+      document.getElementById("btnArrange").onclick = arrangeNightToDay;
+      document.getElementById("btnFlipAll").onclick = () => {
+        st.placed.forEach(p => {
+          p.flipped = true;
+          const el = document.querySelector(`.placed[data-uid="${p.uid}"]`);
+          if (el) el.classList.add("flipped");
+        });
+        updateResonance();
+      };
+      document.getElementById("btnReset").onclick = () => {
+        st.placed = []; st.drawSeq = 0; st.lastAiRaw = "";
+        document.querySelectorAll(".placed").forEach(el => el.remove());
+        document.getElementById("resBadge").classList.add("hidden");
+        document.getElementById("aiBox").classList.add("hidden");
+        document.getElementById("memoInput").value = "";
+        initDecks(); renderSpreadSlots();
+      };
+
+      // AI & 복사 & 기록 저장
+      document.getElementById("btnAskAI").onclick = askAI;
+      document.getElementById("btnCopyPrompt").onclick = () => {
+        if (!st.placed.length) return showToast("먼저 카드를 뽑아주세요.");
+        st.placed.forEach(p => {
+          p.flipped = true;
+          const el = document.querySelector(`.placed[data-uid="${p.uid}"]`);
+          if (el) el.classList.add("flipped");
+        });
+        updateResonance();
+        const { system, user } = buildReadingPrompt();
+        copyText(`${system}\n\n${user}`, "해석용 프롬프트가 복사되었습니다.");
+      };
+      document.getElementById("btnCopyAiResult").onclick = () => {
+        if (!st.lastAiRaw) return showToast("복사할 해석 내용이 없습니다.");
+        copyText(st.lastAiRaw, "AI 해석 전체가 복사되었습니다.");
+      };
+      document.getElementById("btnCloseAi").onclick = () => document.getElementById("aiBox").classList.add("hidden");
+      document.getElementById("btnSaveHistory").onclick = () => {
+        if (!st.placed.length) return showToast("저장할 카드가 없습니다.");
+        const { q, spreadName, lines } = buildReadingPrompt();
+        const arr = getHistory();
+        arr.unshift({
+          date: new Date().toLocaleString("ko-KR"),
+          question: q,
+          spreadName,
+          cardsText: lines,
+          aiText: st.lastAiRaw,
+          memo: document.getElementById("memoInput").value.trim()
+        });
+        saveHistory(arr);
+        showToast("📖 기록장에 저장되었습니다.");
+      };
+      document.getElementById("btnClearHistory").onclick = () => {
+        saveHistory([]); renderHistory(); showToast("기록을 모두 비웠습니다.");
+      };
+
+      // 파노라마 컨트롤
+      document.getElementById("btnRingMajor").onclick = (e) => {
+        st.panoRing = "major"; e.target.classList.add("active");
+        document.getElementById("btnRingMinor").classList.remove("active");
+        renderPanorama();
+      };
+      document.getElementById("btnRingMinor").onclick = (e) => {
+        st.panoRing = "minor"; e.target.classList.add("active");
+        document.getElementById("btnRingMajor").classList.remove("active");
+        renderPanorama();
+      };
+      document.getElementById("btnPanoTheme").onclick = (e) => {
+        st.panoTheme = st.panoTheme === "day" ? "night" : "day";
+        e.target.textContent = st.panoTheme === "day" ? "☀️ 데이" : "🌙 나이트";
+        renderPanorama();
+      };
+      document.getElementById("btnPanoLabels").onclick = (e) => {
+        st.panoLabels = !st.panoLabels;
+        e.target.textContent = st.panoLabels ? "이름표 켜짐" : "그림만 보기";
+        document.getElementById("panoTrack").classList.toggle("clean-mode", !st.panoLabels);
+      };
+
+      window.addEventListener("resize", () => {
+        if (document.getElementById("tab-reading").classList.contains("active")) {
+          renderSpreadSlots(); snapCardsToSpread();
+        }
+      });
+
+      // ---------------- 부팅 ----------------
+      (async function boot() {
+        await loadAllImages();
+        syncApiBadge();
+        initArtworkTab();
+        initDecks();
+        renderSpreadSlots();
+        renderArtPreview();
+      })();
+    })();
+  </script>
+</body>
+</html>
