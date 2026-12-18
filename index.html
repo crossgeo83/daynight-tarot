@@ -88,6 +88,22 @@
       font-family: inherit;
     }
 
+    /* 4수트 / 5수트 스위치 바 */
+    .suit-switch {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: var(--pad-bg); padding: 4px; border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .suit-btn {
+      border: none; border-radius: 9px; padding: 7px 6px; font-size: 12px; font-weight: 700;
+      background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s ease;
+    }
+    .suit-btn.active {
+      background: var(--panel); color: var(--accent-text);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.22);
+      border: 1px solid rgba(242, 196, 109, 0.45);
+    }
+
     /* 배열법 선택 바 */
     .spread-bar { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
     .spread-bar::-webkit-scrollbar { display: none; }
@@ -116,12 +132,22 @@
     .center-hint { text-align: center; font-size: 11px; color: var(--muted); }
     .center-hint b { display: block; color: var(--text); margin-bottom: 2px; }
 
-    /* 78장 전체 3단 부채꼴 */
+    /* 전체 3단 부채꼴 + 메이저/마이너 필터 */
     .fan-box {
       background: var(--fan-bg); border-radius: 14px; padding: 8px;
       border: 1px solid var(--border);
     }
-    .fan-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12px; font-weight: 700; gap: 6px; }
+    .fan-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; font-weight: 700; gap: 6px; }
+    .fan-filter {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 6px;
+    }
+    .filter-pill {
+      border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+      border-radius: 8px; padding: 5px 4px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .filter-pill.active {
+      border-color: var(--day); color: var(--accent-text); background: rgba(242, 196, 109, 0.16);
+    }
     .fan-sub { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 4px; }
     .fan-board { position: relative; width: 100%; height: 222px; touch-action: none; user-select: none; overflow: visible; }
     .fan-slot { position: absolute; width: 34px; height: 51px; pointer-events: none; animation: fanPop 0.22s ease both; }
@@ -167,7 +193,7 @@
     .next-guide {
       font-size: 12px; padding: 7px 10px; border-radius: 10px;
       background: rgba(242, 196, 109, 0.14); border: 1px solid rgba(242, 196, 109, 0.4);
-      color: var(--accent-text); display: flex; justify-content: space-between; align-items: center;
+      color: var(--accent-text); display: flex; justify-content: space-between; align-items: center; gap: 6px;
     }
     .next-guide.done { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.42); color: #059669; }
     body:not(.ui-light) .next-guide.done { color: #6ee7b7; }
@@ -208,6 +234,10 @@
     }
     .slot-num { font-size: 15px; font-weight: 800; line-height: 1.1; }
     .slot-name { font-size: 10px; line-height: 1.25; margin-top: 3px; word-break: keep-all; }
+    .slot-req {
+      margin-top: 4px; font-size: 8.5px; font-weight: 800; padding: 1px 5px; border-radius: 999px;
+      background: rgba(242, 196, 109, 0.2); color: var(--accent-text);
+    }
     .table.compact .slot-num { font-size: 12px; }
     .table.compact .slot-name { font-size: 8.5px; }
 
@@ -498,8 +528,16 @@
     <section id="tab-reading" class="tab-panel active">
       <input id="qInput" class="q-input" type="text" placeholder="질문을 입력하세요 (예: 이 일의 원인과 최종 결과)" />
 
+      <!-- 4수트(78장) / 5수트(92장·북) 스위치 -->
+      <div class="suit-switch">
+        <button id="btnSuit4" class="suit-btn active">4수트 클래식 (78장)</button>
+        <button id="btnSuit5" class="suit-btn">5수트 · 북 추가 (92장)</button>
+      </div>
+
       <div id="spreadBar" class="spread-bar">
         <button class="spread-pill active" data-spread="celtic10">켈틱 크로스 (10장)</button>
+        <button class="spread-pill" data-spread="hybrid2">핵심·조언 (2장)</button>
+        <button class="spread-pill" data-spread="hybrid6">핵심·조언 (6장)</button>
         <button class="spread-pill" data-spread="daynight4">나이트·데이 (4장)</button>
         <button class="spread-pill" data-spread="three">쓰리카드 (3장)</button>
         <button class="spread-pill" data-spread="choice5">양자택일 (5장)</button>
@@ -524,6 +562,11 @@
             <button id="btnCloseFan" class="mini-btn">닫기</button>
           </div>
         </div>
+        <div class="fan-filter">
+          <button class="filter-pill active" data-filter="all">전체</button>
+          <button class="filter-pill" data-filter="major">메이저 (22)</button>
+          <button class="filter-pill" data-filter="minor">마이너</button>
+        </div>
         <div class="fan-sub">손가락으로 훑어 카드를 고르고 떼면 다음 빈 칸에 들어갑니다</div>
         <div id="fanBoard" class="fan-board"></div>
       </div>
@@ -542,7 +585,7 @@
 
       <div id="table" class="table">
         <div id="placeholder" class="placeholder hidden">
-          좌·우로 밀거나 버튼을 눌러 78장 덱을 펼치세요.<br>
+          좌·우로 밀거나 버튼을 눌러 덱을 펼치세요.<br>
           뒷면 카드를 탭하면 열리고, 열린 카드를 탭하면 크게 확대됩니다.
         </div>
       </div>
@@ -574,7 +617,7 @@
         <button id="btnPanoTheme" class="mini-btn">☀️ 데이</button>
         <button id="btnPanoLabels" class="mini-btn">이름표 켜짐</button>
       </div>
-      <p class="pano-hint">좌우로 끝없이 밀면 마지막 카드와 첫 카드가 360° 순환 연결됩니다. (봄 컵 → 여름 완드 → 가을 펜타클 → 겨울 소드)</p>
+      <p id="panoHint" class="pano-hint">좌우로 끝없이 밀면 마지막 카드와 첫 카드가 360° 순환 연결됩니다. (봄 컵 → 여름 완드 → 가을 펜타클 → 겨울 소드)</p>
       <div id="panoTrack" class="pano-track"></div>
     </section>
 
@@ -695,6 +738,7 @@
   <script>
     (() => {
       const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+      const SUIT_MODE_KEY = "tarot_suit_mode_v1";
 
       // ---------------- 라이트 / 다크 UI 테마 관리 ----------------
       const UI_THEME_KEY = "tarot_ui_mode_v1";
@@ -750,7 +794,7 @@
         }
       }
 
-      // ---------------- 내장 무압축 ZIP 생성기 (40여 장 일괄 내보내기용) ----------------
+      // ---------------- 내장 무압축 ZIP 생성기 ----------------
       const CRC_TABLE = (() => {
         const t = new Uint32Array(256);
         for (let i = 0; i < 256; i++) {
@@ -791,16 +835,11 @@
           lv.setUint32(0, 0x04034b50, true);
           lv.setUint16(4, 20, true);
           lv.setUint16(6, 0x0800, true);
-          lv.setUint16(8, 0, true);
-          lv.setUint16(10, 0, true);
-          lv.setUint16(12, 0, true);
           lv.setUint32(14, crc, true);
           lv.setUint32(18, size, true);
           lv.setUint32(22, size, true);
           lv.setUint16(26, nameBytes.length, true);
-          lv.setUint16(28, 0, true);
           new Uint8Array(lh, 30).set(nameBytes);
-
           localParts.push(new Uint8Array(lh), data);
 
           const ch = new ArrayBuffer(46 + nameBytes.length);
@@ -809,21 +848,12 @@
           cv.setUint16(4, 20, true);
           cv.setUint16(6, 20, true);
           cv.setUint16(8, 0x0800, true);
-          cv.setUint16(10, 0, true);
-          cv.setUint16(12, 0, true);
-          cv.setUint16(14, 0, true);
           cv.setUint32(16, crc, true);
           cv.setUint32(20, size, true);
           cv.setUint32(24, size, true);
           cv.setUint16(28, nameBytes.length, true);
-          cv.setUint16(30, 0, true);
-          cv.setUint16(32, 0, true);
-          cv.setUint16(34, 0, true);
-          cv.setUint16(36, 0, true);
-          cv.setUint32(38, 0, true);
           cv.setUint32(42, offset, true);
           new Uint8Array(ch, 46).set(nameBytes);
-
           centralParts.push(new Uint8Array(ch));
           offset += 30 + nameBytes.length + size;
         }
@@ -832,18 +862,15 @@
         const eocd = new ArrayBuffer(22);
         const ev = new DataView(eocd);
         ev.setUint32(0, 0x06054b50, true);
-        ev.setUint16(4, 0, true);
-        ev.setUint16(6, 0, true);
         ev.setUint16(8, entries.length, true);
         ev.setUint16(10, entries.length, true);
         ev.setUint32(12, centralSize, true);
         ev.setUint32(16, offset, true);
-        ev.setUint16(20, 0, true);
 
         return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: "application/zip" });
       }
 
-      // ---------------- 커스텀 이미지 저장소 (IndexedDB + localStorage 자동 폴백) ----------------
+      // ---------------- 커스텀 이미지 저장소 ----------------
       const DB_NAME = "DayNightTarotArtDB";
       const STORE_NAME = "images";
       const LS_IMG_KEY = "tarot_custom_imgs_v1";
@@ -1001,7 +1028,7 @@
         return `<img class="card-img" src="${src}" alt="" onload="this.closest('.face, .zoom-face, .pano-item')?.classList.add('has-art')" onerror="this.remove()" />`;
       }
 
-      // ---------------- 1) 78장 데이터 ----------------
+      // ---------------- 1) 78장 / 92장(북 수트 포함) 데이터 ----------------
       const MAJORS = [
         ["바보","The Fool"],["마법사","The Magician"],["여사제","The High Priestess"],
         ["여황제","The Empress"],["황제","The Emperor"],["교황","The Hierophant"],
@@ -1010,30 +1037,35 @@
         ["죽음","Death"],["절제","Temperance"],["악마","The Devil"],["탑","The Tower"],
         ["별","The Star"],["달","The Moon"],["태양","The Sun"],["심판","Judgement"],["세계","The World"]
       ];
-      const SUITS = [
+      const SUITS_BASE = [
         { k:"cups", ko:"컵", en:"Cups", s:"봄", i:"🏆", d:["#f8d7e8","#cde8f6"], n:["#202b4f","#141833"] },
         { k:"wands", ko:"완드", en:"Wands", s:"여름", i:"🔥", d:["#ffe0b2","#ff9e80"], n:["#4a2121","#1d1016"] },
         { k:"pentacles", ko:"펜타클", en:"Pentacles", s:"가을", i:"🪙", d:["#f7dfa4","#d99b52"], n:["#3d2e1b","#1a140d"] },
         { k:"swords", ko:"소드", en:"Swords", s:"겨울", i:"⚔️", d:["#dce8f5","#9eb8d9"], n:["#1a273b","#0c1320"] }
       ];
+      const SUIT_BOOKS = { k:"books", ko:"북", en:"Books", s:"순환", i:"📖", d:["#e6e0f8","#c4b5fd"], n:["#1e1b4b","#0f172a"] };
       const RANKS = [
         ["에이스","Ace"],["2","Two"],["3","Three"],["4","Four"],["5","Five"],
         ["6","Six"],["7","Seven"],["8","Eight"],["9","Nine"],["10","Ten"],
         ["시종","Page"],["기사","Knight"],["여왕","Queen"],["왕","King"]
       ];
 
-      const CARDS = [];
+      const ALL_CARDS = [];
       MAJORS.forEach(([ko, en], idx) => {
         const num = String(idx).padStart(2, "0");
-        CARDS.push({ id:`major_${num}`, ring:"major", ko:`${idx}. ${ko}`, en, s:"초월", i:"✦", d:["#f5e6c4","#c8a96e"], n:["#261d45","#0f0b1f"] });
+        ALL_CARDS.push({ id:`major_${num}`, ring:"major", suit:"major", ko:`${idx}. ${ko}`, en, s:"초월", i:"✦", d:["#f5e6c4","#c8a96e"], n:["#261d45","#0f0b1f"] });
       });
-      SUITS.forEach(su => {
+      [...SUITS_BASE, SUIT_BOOKS].forEach(su => {
         RANKS.forEach(([rkKo, rkEn], idx) => {
           const num = String(idx + 1).padStart(2, "0");
-          CARDS.push({ id:`${su.k}_${num}`, ring:"minor", ko:`${su.ko} ${rkKo}`, en:`${rkEn} of ${su.en}`, s:su.s, i:su.i, d:su.d, n:su.n });
+          ALL_CARDS.push({ id:`${su.k}_${num}`, ring:"minor", suit:su.k, ko:`${su.ko} ${rkKo}`, en:`${rkEn} of ${su.en}`, s:su.s, i:su.i, d:su.d, n:su.n });
         });
       });
-      const MAP = Object.fromEntries(CARDS.map(c => [c.id, c]));
+      const MAP = Object.fromEntries(ALL_CARDS.map(c => [c.id, c]));
+
+      function getActiveCards() {
+        return st.suitMode === 5 ? ALL_CARDS : ALL_CARDS.filter(c => c.suit !== "books");
+      }
 
       // ---------------- 2) 배열법(스프레드) 정의 ----------------
       const SPREADS = {
@@ -1063,6 +1095,43 @@
               { label: "최종 결과",   x: c3, y: topPad }
             ];
             return { cw, ch, slots, baseBottom: topPad + stepY * 3 + ch + 30 };
+          }
+        },
+        hybrid2: {
+          name: "핵심·조언 (2장 · 메이저→마이너)",
+          compact: false,
+          compute(w) {
+            const cw = Math.min(130, Math.floor((w - 48) / 2));
+            const ch = Math.round(cw * 3 / 2);
+            const gapX = 20, sx = Math.floor((w - (cw * 2 + gapX)) / 2), y = 70;
+            return {
+              cw, ch, baseBottom: y + ch + 44,
+              slots: [
+                { label: "핵심 주제", x: sx,             y, req: "major" },
+                { label: "실천 조언", x: sx + cw + gapX, y, req: "minor" }
+              ]
+            };
+          }
+        },
+        hybrid6: {
+          name: "핵심·조언 (6장 · 메이저→마이너)",
+          compact: false,
+          compute(w) {
+            const cw = Math.min(130, Math.floor((w - 44) / 3));
+            const ch = Math.round(cw * 3 / 2);
+            const gapX = 12, sx = Math.floor((w - (cw * 3 + gapX * 2)) / 2);
+            const yTop = 24, yBot = yTop + ch + 48;
+            return {
+              cw, ch, baseBottom: yBot + ch + 40,
+              slots: [
+                { label: "과거 핵심", x: sx,                   y: yTop, req: "major" },
+                { label: "과거 조언", x: sx,                   y: yBot, req: "minor" },
+                { label: "현재 핵심", x: sx + cw + gapX,       y: yTop, req: "major" },
+                { label: "현재 조언", x: sx + cw + gapX,       y: yBot, req: "minor" },
+                { label: "미래 핵심", x: sx + (cw + gapX) * 2, y: yTop, req: "major" },
+                { label: "미래 조언", x: sx + (cw + gapX) * 2, y: yBot, req: "minor" }
+              ]
+            };
           }
         },
         daynight4: {
@@ -1140,6 +1209,8 @@
 
       // ---------------- 3) 앱 상태 ----------------
       const st = {
+        suitMode: Number(localStorage.getItem(SUIT_MODE_KEY)) === 5 ? 5 : 4,
+        fanFilter: "all", // all | major | minor
         spreadKey: "celtic10",
         layout: null,
         day: [],
@@ -1168,10 +1239,44 @@
       }
 
       function initDecks() {
-        st.day = shuffle(CARDS.map(c => c.id));
-        st.night = shuffle(CARDS.map(c => c.id));
+        const pool = getActiveCards().map(c => c.id);
+        st.day = shuffle(pool);
+        st.night = shuffle(pool);
         updateStatusUI();
       }
+
+      function syncSuitModeUI() {
+        const is5 = st.suitMode === 5;
+        document.getElementById("btnSuit4").classList.toggle("active", !is5);
+        document.getElementById("btnSuit5").classList.toggle("active", is5);
+        document.getElementById("btnRingMinor").textContent = is5 ? "마이너 순환 링 (70)" : "마이너 사계절 링 (56)";
+        document.getElementById("panoHint").textContent = is5
+          ? "좌우로 끝없이 밀면 마지막 카드와 첫 카드가 360° 순환 연결됩니다. (봄 컵 → 여름 완드 → 가을 펜타클 → 겨울 소드 → 순환 북)"
+          : "좌우로 끝없이 밀면 마지막 카드와 첫 카드가 360° 순환 연결됩니다. (봄 컵 → 여름 완드 → 가을 펜타클 → 겨울 소드)";
+        refreshArtCardSelect();
+      }
+
+      function setSuitMode(mode) {
+        if (st.suitMode === mode) return;
+        st.suitMode = mode;
+        localStorage.setItem(SUIT_MODE_KEY, String(mode));
+        st.placed = [];
+        st.drawSeq = 0;
+        st.lastAiRaw = "";
+        document.querySelectorAll(".placed").forEach(el => el.remove());
+        document.getElementById("resBadge").classList.add("hidden");
+        document.getElementById("aiBox").classList.add("hidden");
+        closeFan();
+        syncSuitModeUI();
+        initDecks();
+        renderSpreadSlots();
+        if (document.getElementById("tab-panorama").classList.contains("active")) renderPanorama();
+        if (document.getElementById("tab-artwork").classList.contains("active")) renderArtPreview();
+        showToast(mode === 5 ? "📖 5수트(북 추가 · 92장) 모드로 전환했습니다." : "✨ 4수트(클래식 · 78장) 모드로 전환했습니다.");
+      }
+
+      document.getElementById("btnSuit4").onclick = () => setSuitMode(4);
+      document.getElementById("btnSuit5").onclick = () => setSuitMode(5);
 
       function getResonantSet() {
         const dSet = new Set(st.placed.filter(p => p.flipped && p.type === "day").map(p => p.cardId));
@@ -1231,7 +1336,9 @@
           el.className = `slot-guide ${sl.cross ? "is-cross" : ""} ${idx === nextIdx ? "is-next" : ""}`;
           el.style.left = `${sl.x}px`;
           el.style.top = `${sl.y}px`;
-          el.innerHTML = `<div class="slot-text"><div class="slot-num">${idx + 1}</div><div class="slot-name">${sl.label}</div></div>`;
+          const reqBadge = sl.req === "major" ? `<div class="slot-req">메이저</div>`
+                         : sl.req === "minor" ? `<div class="slot-req">마이너</div>` : "";
+          el.innerHTML = `<div class="slot-text"><div class="slot-num">${idx + 1}</div><div class="slot-name">${sl.label}</div>${reqBadge}</div>`;
           table.appendChild(el);
         });
 
@@ -1259,7 +1366,9 @@
           countEl.textContent = `${slots.length} / ${slots.length}장 (완료)`;
         } else {
           const nextIdx = getNextEmptySlotIdx();
-          guideEl.textContent = `👉 다음 자리: ${nextIdx + 1}번 [${slots[nextIdx].label}]`;
+          const sl = slots[nextIdx];
+          const reqTxt = sl.req === "major" ? " · 메이저" : sl.req === "minor" ? " · 마이너" : "";
+          guideEl.textContent = `👉 다음 자리: ${nextIdx + 1}번 [${sl.label}${reqTxt}]`;
           countEl.textContent = `${st.placed.length} / ${slots.length}장`;
         }
 
@@ -1299,12 +1408,41 @@
         updateStatusUI();
       }
 
-      // ---------------- 5) 78장 3단 부채꼴 ----------------
-      function openFan(type) {
+      // ---------------- 5) 3단 부채꼴 + 메이저/마이너 필터 (자동 전환 포함) ----------------
+      function updateFanFilterLabels(deck) {
+        const total = deck.length;
+        const maj = deck.filter(id => MAP[id].ring === "major").length;
+        const min = deck.filter(id => MAP[id].ring === "minor").length;
+        document.querySelector('.filter-pill[data-filter="all"]').textContent = `전체 (${total})`;
+        document.querySelector('.filter-pill[data-filter="major"]').textContent = `메이저 (${maj})`;
+        document.querySelector('.filter-pill[data-filter="minor"]').textContent = `마이너 (${min})`;
+        document.querySelectorAll(".filter-pill").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.filter === st.fanFilter);
+        });
+      }
+
+      document.querySelectorAll(".filter-pill").forEach(btn => {
+        btn.onclick = () => {
+          st.fanFilter = btn.dataset.filter;
+          if (st.activeFan) openFan(st.activeFan, true);
+        };
+      });
+
+      function openFan(type, keepManualFilter = false) {
         if (isSpreadFull()) {
           showToast(`이미 ${st.layout.slots.length}장을 모두 뽑았습니다. (더 뽑으려면 '자유 배치' 선택)`);
           return;
         }
+
+        // 현재 다음 빈 칸에 지정된 타입(메이저/마이너)이 있으면 필터 자동 전환
+        if (!keepManualFilter) {
+          const nextIdx = getNextEmptySlotIdx();
+          const req = (nextIdx !== null && st.layout?.slots?.[nextIdx]) ? st.layout.slots[nextIdx].req : null;
+          if (req === "major" || req === "minor") {
+            st.fanFilter = req;
+          }
+        }
+
         st.activeFan = type;
         activeSlot = null;
         setFanDeckTheme(type);
@@ -1313,13 +1451,26 @@
           ? "☀️ 우회전 · 데이 덱 (표면·현상·미래)"
           : "🌙 좌회전 · 나이트 덱 (내면·감정·과거)";
 
+        const fullDeck = type === "day" ? st.day : st.night;
+        updateFanFilterLabels(fullDeck);
+
+        const deck = st.fanFilter === "all"
+          ? fullDeck
+          : fullDeck.filter(id => MAP[id].ring === st.fanFilter);
+
         const board = document.getElementById("fanBoard");
         board.innerHTML = "";
         fanSlots = [];
 
-        const deck = type === "day" ? st.day : st.night;
-        const rows = 3, perRow = Math.ceil(deck.length / rows);
-        const rowTops = [22, 84, 146], cardW = 34;
+        if (!deck.length) {
+          board.innerHTML = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;">남은 카드가 없습니다. 다른 필터를 선택하세요.</div>`;
+          return;
+        }
+
+        const rows = deck.length <= 22 ? 2 : 3;
+        const perRow = Math.ceil(deck.length / rows);
+        const rowTops = rows === 2 ? [48, 128] : [22, 84, 146];
+        const cardW = window.innerWidth >= 768 ? 44 : 34;
         const backCls = getBackClass(type);
         const backSty = getBackStyleAttr(type);
 
@@ -1347,14 +1498,19 @@
 
       const board = document.getElementById("fanBoard");
       function highlightByPoint(clientX, clientY) {
+        if (!fanSlots.length) return;
         const rect = board.getBoundingClientRect();
         const lx = clientX - rect.left, ly = clientY - rect.top;
         if (lx < -12 || lx > rect.width + 12 || ly < -12 || ly > rect.height + 12) {
           if (activeSlot) { activeSlot.el.classList.remove("active"); activeSlot = null; }
           return;
         }
-        const row = Math.max(0, Math.min(2, Math.floor((ly - 10) / 64)));
-        const targetRatio = Math.max(0, Math.min(1, (lx - 17) / Math.max(1, rect.width - 34)));
+        const maxRow = Math.max(...fanSlots.map(s => s.row));
+        const row = maxRow === 1
+          ? (ly < rect.height / 2 ? 0 : 1)
+          : Math.max(0, Math.min(2, Math.floor((ly - 10) / (rect.height / 3))));
+        const cardW = window.innerWidth >= 768 ? 44 : 34;
+        const targetRatio = Math.max(0, Math.min(1, (lx - cardW / 2) / Math.max(1, rect.width - cardW)));
         let best = null, bestDist = Infinity;
         for (const s of fanSlots) {
           if (s.drawn || s.row !== row) continue;
@@ -1414,6 +1570,15 @@
             closeFan();
             showToast(`✅ ${slots.length}장 배치 완료! 카드를 뒤집고 AI 해석을 받아보세요.`);
           }, 260);
+        } else {
+          // 다음 빈 칸에 지정된 타입(메이저/마이너)이 다르면 부채꼴 자동 전환
+          const upcomingIdx = getNextEmptySlotIdx();
+          const upcomingReq = (upcomingIdx !== null && slots[upcomingIdx]) ? slots[upcomingIdx].req : null;
+          if ((upcomingReq === "major" || upcomingReq === "minor") && upcomingReq !== st.fanFilter) {
+            setTimeout(() => openFan(st.activeFan), 220);
+          } else {
+            updateFanFilterLabels(deck);
+          }
         }
       }
 
@@ -1512,7 +1677,7 @@
           if (el) el.innerHTML = buildPlacedInnerHtml(item);
         });
         if (st.activeFan && !document.getElementById("fanBox").classList.contains("hidden")) {
-          openFan(st.activeFan);
+          openFan(st.activeFan, true);
         }
         renderArtPreview();
         if (document.getElementById("tab-panorama").classList.contains("active")) renderPanorama();
@@ -1640,27 +1805,36 @@
       function buildReadingPrompt() {
         const q = document.getElementById("qInput").value.trim() || "(질문 미입력 — 전반적인 흐름 해석)";
         const spreadName = SPREADS[st.spreadKey].name;
+        const deckModeLabel = st.suitMode === 5 ? "5수트(92장 · 북 수트 포함)" : "4수트(78장 · 클래식)";
         const ordered = getOrderedPlaced();
         const resSet = getResonantSet();
 
         const lines = ordered.map(item => {
           const c = MAP[item.cardId];
           const deckName = item.type === "day" ? "☀️데이(현상·미래)" : "🌙나이트(내면·원인)";
+          const arcana = c.ring === "major" ? "메이저" : "마이너";
           const dir = item.rev ? "역방향" : "정방향";
           const resMark = resSet.has(item.cardId) ? " [✨공명]" : "";
-          return `- ${getSlotTitle(item)} : [${deckName}] ${c.ko} (${c.en}) / ${dir}${resMark}`;
+          return `- ${getSlotTitle(item)} : [${deckName}·${arcana}] ${c.ko} (${c.en}) / ${dir}${resMark}`;
         }).join("\n");
 
         const resText = resSet.size ? [...resSet].map(id => MAP[id].ko).join(", ") : "없음";
-        const system = [
+        const systemRules = [
           "너는 데이·나이트 이중 덱 타로 전문 리더다.",
           "1. 나이트 덱(좌회전)은 내면·감정·과거·숨은 원인을, 데이 덱(우회전)은 표면·현실 현상·앞으로의 흐름과 미래를 뜻한다.",
           "2. 역방향은 해당 에너지의 막힘·지연·과잉·내면화·반대 작용으로 해석한다.",
-          "3. 데이와 나이트에서 같은 카드가 동시에 나온 경우([✨공명]), 내면의 원인이 현실의 결과를 직접 이끄는 가장 중요한 열쇠로 강조한다.",
-          "4. 답변은 군더더기 없이 명료하게 아래 4단락으로 구성하라: [핵심 결론], [자리별 해석], [데이·나이트 흐름과 공명], [실천 조언]."
-        ].join("\n");
-        const user = `[질문] ${q}\n\n[배열법] ${spreadName}\n\n[뽑힌 카드 (순서대로)]\n${lines}\n\n[동일 카드 공명] ${resText}`;
-        return { system, user, q, spreadName, lines };
+          "3. 데이와 나이트에서 같은 카드가 동시에 나온 경우([✨공명]), 내면의 원인이 현실의 결과를 직접 이끄는 가장 중요한 열쇠로 강조한다. 정·역이 서로 반대라면 '겉과 속의 괴리(빛의 가면 / 어둠 속 불씨)'로 풀이한다."
+        ];
+        if (st.spreadKey === "hybrid2" || st.spreadKey === "hybrid6") {
+          systemRules.push("4. [핵심·조언 세트 규칙] 홀수 자리(메이저)는 큰 주제와 운명적 흐름, 바로 뒤 짝수 자리(마이너)는 그 주제에 대한 구체적 실천 조언으로 짝지어 해석하라.");
+        }
+        if (st.suitMode === 5) {
+          systemRules.push("5. [북(Books) 수트 규칙] 소드가 '지금 당장의 생각·판단·갈등'이라면, 북(책)은 '축적된 기록·학습·계약·비밀·시간이 담긴 지식'을 뜻한다. 데이 덱에서는 열린 책(공개·학습·문서·진행), 나이트 덱에서는 닫힌 책(비밀·봉인·기억의 심연)으로 해석하라.");
+        }
+        systemRules.push("답변은 군더더기 없이 명료하게 아래 4단락으로 구성하라: [핵심 결론], [자리별 해석], [데이·나이트 흐름과 공명], [실천 조언].");
+
+        const user = `[질문] ${q}\n\n[덱 구성] ${deckModeLabel}\n[배열법] ${spreadName}\n\n[뽑힌 카드 (순서대로)]\n${lines}\n\n[동일 카드 공명] ${resText}`;
+        return { system: systemRules.join("\n"), user, q, spreadName: `${spreadName} · ${st.suitMode}수트`, lines };
       }
 
       function formatAiHtml(raw) {
@@ -1720,7 +1894,7 @@
       function renderPanorama() {
         const track = document.getElementById("panoTrack");
         track.classList.toggle("clean-mode", !st.panoLabels);
-        const ringCards = CARDS.filter(c => c.ring === st.panoRing);
+        const ringCards = getActiveCards().filter(c => c.ring === st.panoRing);
         const cloneCount = 4;
         const loopList = [...ringCards.slice(-cloneCount), ...ringCards, ...ringCards.slice(0, cloneCount)];
 
@@ -1797,10 +1971,18 @@
       }
 
       // ---------------- 11) 카드 그림 교체 & 전체 ZIP 내보내기 ----------------
-      function initArtworkTab() {
+      function refreshArtCardSelect() {
         const sel = document.getElementById("artCardSelect");
+        if (!sel) return;
+        const prev = sel.value;
         sel.innerHTML = `<option value="back">★ 카드 뒷면 (180° 점대칭)</option>` +
-          CARDS.map(c => `<option value="${c.id}">[${c.s}] ${c.ko}</option>`).join("");
+          getActiveCards().map(c => `<option value="${c.id}">[${c.s}] ${c.ko}</option>`).join("");
+        if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+      }
+
+      function initArtworkTab() {
+        refreshArtCardSelect();
+        const sel = document.getElementById("artCardSelect");
         document.getElementById("artDeckSelect").onchange = renderArtPreview;
         sel.onchange = renderArtPreview;
 
@@ -1835,7 +2017,6 @@
           showToast("선택한 카드 그림을 기본값으로 되돌렸습니다.");
         };
 
-        // 등록된 그림 전체 ZIP 내보내기
         document.getElementById("btnExportZip").onclick = () => {
           const keys = Object.keys(customImages);
           if (!keys.length) return showToast("이 기기에 등록된 커스텀 그림이 없습니다.");
@@ -1862,7 +2043,6 @@
           }
         };
 
-        // 백업 복사 / 복원
         document.getElementById("btnBackupCopy").onclick = () => {
           const payload = { history: getHistory() };
           copyText(JSON.stringify(payload), "리딩 기록 백업이 복사되었습니다. (API 키는 보안상 제외)");
@@ -1896,6 +2076,7 @@
           wrap.innerHTML = `<div class="zoom-face ${getBackClass(deck)}" ${getBackStyleAttr(deck)}></div>`;
         } else {
           const c = MAP[cardId];
+          if (!c) return;
           const bg = deck === "day" ? c.d : c.n;
           wrap.innerHTML = `
             <div class="zoom-face ${deck === "night" ? "is-night" : ""} ${st.artPreviewRev ? "is-rev" : ""}"
@@ -1987,7 +2168,7 @@
       document.getElementById("btnShuffle").onclick = () => {
         if (st.activeFan === "day") st.day = shuffle(st.day);
         if (st.activeFan === "night") st.night = shuffle(st.night);
-        if (st.activeFan) openFan(st.activeFan);
+        if (st.activeFan) openFan(st.activeFan, true);
       };
       document.getElementById("btnSnap").onclick = () => { renderSpreadSlots(); snapCardsToSpread(); };
       document.getElementById("btnArrange").onclick = arrangeNightToDay;
@@ -2074,6 +2255,7 @@
       // ---------------- 부팅 ----------------
       (async function boot() {
         applyUiMode(uiMode);
+        syncSuitModeUI();
         await loadAllImages();
         syncApiBadge();
         initArtworkTab();
